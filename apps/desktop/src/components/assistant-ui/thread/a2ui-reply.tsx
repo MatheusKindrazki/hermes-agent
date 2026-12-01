@@ -6,7 +6,8 @@ import { useContext, useLayoutEffect, useRef } from 'react'
 import { ReplySubmitContext, useSessionView } from '@/app/chat/session-view'
 
 import { parseReply } from './a2ui-input'
-import { renderSurface } from './a2ui-surface'
+import { summarizeA2uiAction } from './a2ui-summary'
+import { renderSurface, type SurfaceAction } from './a2ui-surface'
 
 interface Attempt {
   id: string
@@ -50,7 +51,7 @@ export default function A2uiReply({ text }: { text: string }) {
       for (const input of controls.querySelectorAll('input')) {input.readOnly = Boolean(attempt)}
     }
 
-    async function send(action: object) {
+    async function send(action: SurfaceAction, buttonLabel: string) {
       if (controls.disabled) {return}
       controls.disabled = true
 
@@ -83,7 +84,7 @@ export default function A2uiReply({ text }: { text: string }) {
           const attempt = prior ?? {
             id: randomUuid(),
             accepted: false,
-            label: element.querySelector<HTMLButtonElement>('button:focus')?.textContent || 'Resposta ao formulário',
+            label: summarizeA2uiAction(surface, action, buttonLabel),
             payload: JSON.stringify({ version: '1.0', action, replyTo: messageId })
           }
 
@@ -116,8 +117,8 @@ export default function A2uiReply({ text }: { text: string }) {
 
     const element = renderSurface(
       { ...surface, dataModel: { ...surface.dataModel, ...drafts } },
-      action => {
-        void send(action)
+      (action, buttonLabel) => {
+        void send(action, buttonLabel)
       },
       (field, value) => {
         drafts[field] = value
@@ -145,5 +146,6 @@ export default function A2uiReply({ text }: { text: string }) {
     }
   }, [messageId, owner, stored, text, thread, view])
 
-  return <div className="w-full min-w-0" ref={host} />
+  // The slot lets styles.css keep this surface at the message width under prose-pill skins.
+  return <div className="w-full min-w-0" data-slot="kindra-a2ui-surface" ref={host} />
 }

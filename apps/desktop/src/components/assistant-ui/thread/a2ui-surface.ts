@@ -1,7 +1,7 @@
 // A bounded subset of the Google A2UI 1.0 basic catalog for inline chat.
-interface Binding { '@path': string }
-type Value = string | Binding
-interface NodeSpec {
+export interface Binding { '@path': string }
+export type Value = string | Binding
+export interface NodeSpec {
   id: string
   component: string
   children?: string[]
@@ -11,13 +11,26 @@ interface NodeSpec {
   value?: Binding
   action?: { event: { name: string; context?: Record<string, Value> } }
 }
-interface Surface {
+export interface Surface {
   surfaceId: string
   components: NodeSpec[]
   dataModel?: Record<string, string>
 }
+/** The `action` of the reply envelope a button click produces. */
+export interface SurfaceAction {
+  name: string
+  surfaceId: string
+  sourceComponentId: string
+  timestamp: string
+  context: Record<string, string>
+}
 
-export function renderSurface(surface: Surface, submit: (action: object) => void, onEdit?: (field: string, value: string) => void): HTMLElement {
+/** `submit` receives the action and the clicked button's text (the label a reply is shown under). */
+export function renderSurface(
+  surface: Surface,
+  submit: (action: SurfaceAction, buttonLabel: string) => void,
+  onEdit?: (field: string, value: string) => void
+): HTMLElement {
   const nodes = new Map(surface.components.map(node => [node.id, node]))
   const visited = new Set<string>()
   const model = new Map(Object.entries(surface.dataModel ?? {}))
@@ -94,7 +107,7 @@ export function renderSurface(surface: Surface, submit: (action: object) => void
 
         for (const [, value] of context) {read(value)}
         button.onclick = () => submit({ name: event.name, surfaceId: surface.surfaceId, sourceComponentId: node.id,
-          timestamp: new Date().toISOString(), context: Object.fromEntries(context.map(([k,v]) => [k, read(v)])) })
+          timestamp: new Date().toISOString(), context: Object.fromEntries(context.map(([k,v]) => [k, read(v)])) }, button.textContent ?? '')
 
         return button
       }

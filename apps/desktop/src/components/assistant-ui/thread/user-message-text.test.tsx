@@ -90,3 +90,24 @@ describe('transport envelope presentation', () => {
     }
   })
 })
+
+// A card reply (A2UI) stored by a gateway older than `display_text` is the JSON envelope the agent
+// reads; the bubble shows the answer's fields instead.
+describe('A2UI reply envelope presentation', () => {
+  const envelope = JSON.stringify({
+    version: '1.0',
+    action: { name: 'confirmar', surfaceId: 'teste-largura', sourceComponentId: 'btn', context: { Assunto: 'Aurora 731', Minutos: '37' } },
+    replyTo: '1796135918.833812-11-assistant'
+  })
+
+  it('shows the fields instead of the envelope', () => {
+    render(<UserMessageText text={envelope} />)
+    expect(document.body.textContent).toBe('Assunto: Aurora 731 · Minutos: 37')
+  })
+
+  it('leaves JSON the user typed alone', () => {
+    const typed = '{"version":"1.0","note":"not a reply"}'
+
+    expect(visibleUserMessage(typed)).toBe(typed)
+  })
+})
