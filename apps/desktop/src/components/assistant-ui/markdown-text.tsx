@@ -14,9 +14,9 @@ import {
   type ComponentProps,
   isValidElement,
   lazy,
-  Suspense,
   memo,
   type ReactNode,
+  Suspense,
   useEffect,
   useMemo,
   useState
@@ -799,6 +799,7 @@ function MarkdownTextSurface({
         SyntaxHighlighter: (props: SyntaxHighlighterProps) => {
           if (interactiveReply && !previewOnly && !scratchpad && !isStreaming && props.language === 'a2ui') {
             const fallback = <SyntaxHighlighter {...props} />
+
             return (
               <RichBoundary fallback={fallback} resetKey={props.code}>
                 <Suspense fallback={fallback}>
@@ -807,6 +808,7 @@ function MarkdownTextSurface({
               </RichBoundary>
             )
           }
+
           const artifact =
             disableArtifacts || previewOnly || scratchpad ? null : detectArtifact(props.language, props.code)
 
@@ -936,4 +938,10 @@ const MarkdownTextImpl = ({ interactiveReply = false }: Pick<MarkdownTextSurface
   return <MarkdownTextSurface defer interactiveReply={interactiveReply} textDirection={textDirection} />
 }
 
-export const MarkdownText = memo(MarkdownTextImpl)
+export const MarkdownText = memo(function MarkdownText() {
+  return <MarkdownTextImpl />
+})
+
+export const InteractiveMarkdownText = memo(function InteractiveMarkdownText() {
+  return <MarkdownTextImpl interactiveReply />
+})
