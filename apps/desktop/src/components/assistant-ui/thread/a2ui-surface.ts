@@ -1,0 +1,80 @@
+// A bounded subset of the Google A2UI 1.0 basic catalog for inline chat.
+interface Binding { '@path': string }
+type Value = string | Binding
+interface NodeSpec {
+  id: string
+  component: string
+  children?: string[]
+  child?: string
+  text?: Value
+  label?: Value
+  value?: Binding
+  action?: { event: { name: string; context?: Record<string, Value> } }
+}
+interface Surface {
+  surfaceId: string
+  components: NodeSpec[]
+  dataModel?: Record<string, string>
+}
+export function renderSurface(surface: Surface, submit: (action: object) => void): HTMLElement {
+  const nodes = new Map(surface.components.map(node => [node.id, node]))
+  const visited = new Set<string>()
+  const model = new Map(Object.entries(surface.dataModel ?? {}))
+  function key(binding?: Binding) {
+    const path = binding?.['@path']
+    if (typeof path !== 'string' || !/^\/[\w-]+$/.test(path)) throw Error('Unsupported binding')
+    return path.slice(1)
+  }
+  function read(value?: Value) {
+    const result = typeof value === 'string' ? value : model.get(key(value))
+    if (typeof result !== 'string') throw Error('Expected text')
+    return result
+  }
+  function build(id?: string): HTMLElement {
+    const node = id && nodes.get(id)
+    if (!node || visited.has(node.id)) throw Error('Invalid component tree')
+    visited.add(node.id)
+    switch (node.component) {
+      case 'Text': {
+        const span = document.createElement('span')
+        span.textContent = read(node.text)
+        return span
+      }
+      case 'Card':
+      case 'Column':
+      case 'Row': {
+        const group = document.createElement(node.component === 'Card' ? 'article' : 'div')
+        group.className = { Card: 'rounded-lg border p-4', Column: 'flex flex-col gap-3', Row: 'flex flex-wrap gap-2' }[node.component]
+        for (const child of node.component === 'Card' ? [node.child] : node.children ?? []) group.append(build(child))
+        return group
+      }
+      case 'TextField': {
+        const label = document.createElement('label')
+        label.textContent = read(node.label)
+        const input = document.createElement('input')
+        input.className = 'block w-full rounded border bg-transparent p-2'
+        input.value = read(node.value)
+        const field = key(node.value)
+        input.oninput = () => model.set(field, input.value)
+        label.append(input)
+        return label
+      }
+      case 'Button': {
+        const event = node.action?.event
+        if (!event || typeof event.name !== 'string') throw Error('Unsupported action')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'rounded border px-3 py-1.5 cursor-pointer'
+        button.append(build(node.child))
+        const context = Object.entries(event.context ?? {})
+        for (const [, value] of context) read(value)
+        button.onclick = () => submit({ name: event.name, surfaceId: surface.surfaceId, sourceComponentId: node.id,
+          timestamp: new Date().toISOString(), context: Object.fromEntries(context.map(([k,v]) => [k, read(v)])) })
+        return button
+      }
+      default: throw Error('Unsupported component')
+    }
+  }
+  if (!surface.surfaceId || nodes.size !== surface.components.length) throw Error('Invalid surface')
+  return build('root')
+}

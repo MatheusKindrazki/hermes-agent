@@ -5,7 +5,7 @@ export function parseReply(text: string, catalogId: string) {
   if (!Array.isArray(messages) || messages.length !== 1) throw Error('Expected one surface')
   const envelope = messages[0]
   const surface = envelope?.createSurface
-  const allowed = new Set(['Card', 'Row', 'Column', 'Text', 'Button', 'ChoicePicker', 'TextField'])
+  const allowed = new Set(['Card', 'Row', 'Column', 'Text', 'Button', 'TextField'])
   if (envelope.version !== '1.0' || Object.keys(envelope).length !== 2 ||
       !surface || surface.catalogId !== catalogId ||
       !Array.isArray(surface.components) || surface.components.length === 0 || surface.components.length > 80 ||

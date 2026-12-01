@@ -81,8 +81,6 @@
     "repro:short-session-hang": "node scripts/run-short-session-hang-repro.mjs"
   },
   "dependencies": {
-    "@a2ui/react": "0.16.1",
-    "@a2ui/web_core": "0.16.1",
     "@assistant-ui/core": "0.2.23",
     "@assistant-ui/react": "0.14.29",
     "@assistant-ui/react-streamdown": "0.3.7",
