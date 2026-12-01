@@ -1,0 +1,19 @@
+---
+name: kindra-interactive-reply
+description: Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0.
+---
+
+When the receiving client supports Kindra interactive replies, send one complete
+Markdown fence named `a2ui` as the whole assistant text part. Use ordinary text
+on other clients. Populate the data model with the actual task title and state.
+Use distinct surface IDs for independent tasks. This desktop format accepts
+one createSurface envelope, at most 80 components and 32768 characters.
+
+```a2ui
+[{"version":"1.0","createSurface":{"surfaceId":"task-review","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Card","child":"body"},{"id":"body","component":"Column","children":["title","status","note"]},{"id":"title","component":"Text","text":{"@path":"/title"}},{"id":"status","component":"Text","text":{"@path":"/status"}},{"id":"note","component":"TextField","label":"Ajuste solicitado","value":{"@path":"/note"}}],"dataModel":{"title":"Exemplo de revisão","status":"Aguardando revisão","note":""}}}]
+```
+
+The supported components are Card, Row, Column, Text, Button, ChoicePicker and
+TextField. A field edits the local form. Use an explicit Button event to return
+a choice or field value to the agent. Treat the resulting action as input to
+this conversation and verify the current task before applying a change.
