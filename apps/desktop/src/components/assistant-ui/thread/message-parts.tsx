@@ -1,3 +1,4 @@
+import { RichBoundary } from '../embeds/rich-boundary'
 import {
   type ReasoningMessagePartComponent,
   type TextMessagePartProps,
@@ -7,7 +8,7 @@ import {
   useMessagePartText
 } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
-import { type ComponentProps, type FC, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, type FC, lazy, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useSessionView } from '@/app/chat/session-view'
 import { CatalogInstallTool } from '@/components/assistant-ui/catalog-install-tool'
@@ -199,8 +200,10 @@ const PREVIEW_RELOCK_THRESHOLD_PX = 24
 
 type TimelineTextPartProps = TextMessagePartProps & { completedAt?: number; timestamp?: number }
 
+const A2uiReply = lazy(() => import('./a2ui-reply'))
+
 const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestamp }) => {
-  const { text } = useMessagePartText()
+  const { text, status } = useMessagePartText()
 
   // assistant-ui adds an empty continuation after a tool starts. It is not
   // prose yet and must not create paragraph spacing above pending approvals.
@@ -211,7 +214,13 @@ const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestam
   return (
     <>
       <TimelineTimestamp className="mb-0.5 block" completedAt={completedAt} timestamp={timestamp} />
-      <MarkdownText />
+      {status.type === 'complete' && text.trimStart().startsWith('```a2ui\n') ? (
+        <RichBoundary fallback={<MarkdownText />} resetKey={text}>
+          <Suspense fallback={<MarkdownText />}>
+            <A2uiReply text={text} />
+          </Suspense>
+        </RichBoundary>
+      ) : <MarkdownText />}
     </>
   )
 }
