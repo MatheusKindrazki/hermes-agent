@@ -1,3 +1,5 @@
+import A2uiReply from './a2ui-reply'
+import { choiceSurface } from './choice-surface'
 import { useActionBarReload } from '@assistant-ui/core/react'
 import {
   ActionBarPrimitive,
@@ -328,6 +330,7 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
             {MESSAGE_PARTS}
             <StoppedNotice />
             <AssistantStatusSlot />
+            <AssistantChoiceButtons />
             <AssistantPreviewEmbeds />
             <MessagePrimitive.Error>
               <ErrorCard onDismiss={onDismissError ? () => onDismissError(messageId) : undefined} />
@@ -463,6 +466,15 @@ const AssistantStatusSlot: FC = () => {
  * so the DOM is byte-identical either way. A component boundary adds no node
  * of its own, so unlike StreamingMarker this needs no placement care.
  */
+const AssistantChoiceButtons: FC = () => {
+  const text = useAuiState(s =>
+    s.message.isLast && s.message.status?.type === 'complete' && !s.thread.isRunning && !s.thread.isDisabled
+      ? messageContentText(s.message.content) : ''
+  )
+  const surface = useMemo(() => choiceSurface(text), [text])
+  return surface ? <A2uiReply text={surface} /> : null
+}
+
 const AssistantPreviewEmbeds: FC = () => {
   const completedText = useAuiState(s =>
     s.message.status?.type === 'running' ? '' : messageContentText(s.message.content)
