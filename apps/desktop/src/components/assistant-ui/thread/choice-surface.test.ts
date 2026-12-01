@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { choiceSurface } from './choice-surface'
+
 import { parseReply } from './a2ui-input'
 import { renderSurface } from './a2ui-surface'
+import { choiceSurface } from './choice-surface'
 
 const options = '**A. Natureza:** Parque Tanguá\n\n**B. Arte e café:** Museu\n\n**C. Gastronomia:** Mercado'
 const text = options + '\n\nQual você prefere: **A, B ou C**? Com a sua escolha, monto o roteiro.'

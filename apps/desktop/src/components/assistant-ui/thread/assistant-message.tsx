@@ -1,5 +1,3 @@
-import A2uiReply from './a2ui-reply'
-import { choiceSurface } from './choice-surface'
 import { useActionBarReload } from '@assistant-ui/core/react'
 import {
   ActionBarPrimitive,
@@ -97,6 +95,9 @@ import { $connection, $currentModel, setModelPickerOpen } from '@/store/session'
 import { sessionTileDelegate } from '@/store/session-states'
 import { notifyThreadEditOpen } from '@/store/thread-scroll'
 import { $voicePlayback } from '@/store/voice-playback'
+
+import A2uiReply from './a2ui-reply'
+import { choiceSurface } from './choice-surface'
 
 // Stable empty identity for the settled-parts selector — a fresh [] per render
 // would re-derive the changed-files card on every message re-render.
@@ -471,7 +472,9 @@ const AssistantChoiceButtons: FC = () => {
     s.message.isLast && s.message.status?.type === 'complete' && !s.thread.isRunning && !s.thread.isDisabled
       ? messageContentText(s.message.content) : ''
   )
+
   const surface = useMemo(() => choiceSurface(text), [text])
+
   return surface ? <A2uiReply text={surface} /> : null
 }
 
