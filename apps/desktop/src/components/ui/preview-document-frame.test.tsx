@@ -34,3 +34,8 @@ it('keeps native Desktop srcdoc and its original script permission', () => {
   expect(frame.getAttribute('sandbox')).toBe('')
   expect(frame.getAttribute('src')).toBeNull()
 })
+
+it('allows local form submit events in interactive desktop previews', () => {
+  const { container } = render(<PreviewDocumentFrame sandbox="allow-scripts allow-forms" srcDoc="<form></form>" />)
+  expect(container.querySelector('iframe')?.getAttribute('sandbox')).toBe('allow-scripts allow-forms')
+})
