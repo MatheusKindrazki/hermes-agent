@@ -499,7 +499,7 @@ function InlineHtmlFrame({
 
   const height = measured ?? initialHeight ?? DEFAULT_HEIGHT
   return (
-    <span className="my-2 block w-full min-w-0">
+    <span className="my-2 block w-full min-w-0" data-slot="inline-preview">
       {framedDoc === null ? (
         <span
           className="block w-full animate-pulse rounded-md bg-[color-mix(in_srgb,currentColor_4%,transparent)]"
