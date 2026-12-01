@@ -57,7 +57,7 @@ export function renderSurface(surface: Surface, submit: (action: object) => void
       case 'Column':
       case 'Row': {
         const group = document.createElement(node.component === 'Card' ? 'article' : 'div')
-        group.className = { Card: 'rounded-lg border p-4', Column: 'flex flex-col gap-3', Row: 'flex flex-wrap gap-2' }[node.component]
+        group.className = { Card: 'rounded-lg border p-4', Column: 'flex flex-col gap-3', Row: 'flex min-w-0 flex-wrap items-end gap-3 [&>article]:min-w-0 [&>article]:flex-[1_1_16rem] [&>label]:min-w-0 [&>label]:flex-[1_1_14rem]' }[node.component]
 
         for (const child of node.component === 'Card' ? [node.child] : node.children ?? []) {group.append(build(child))}
 

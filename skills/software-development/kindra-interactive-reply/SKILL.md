@@ -18,3 +18,5 @@ a choice or field value to the agent. Treat the resulting action as input to
 this conversation and verify the current task before applying a change.
 
 When your next step depends on input, end the turn after the card. Bind each required field in the button event context. Wait for that action or an explicit user reply before producing the result. Use HTML previews for the visual result.
+
+Group related fields or comparable cards in a Row so they share available space and wrap in narrow chats. Make HTML result panels fluid within the message. Use responsive columns for independent blocks and let prose keep a comfortable line length.

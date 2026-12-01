@@ -51,8 +51,6 @@ import { localPreviewTarget } from '@/lib/local-preview'
 const MIN_HEIGHT = 120
 const MAX_HEIGHT = 1200
 const DEFAULT_HEIGHT = 280
-/** The transcript column cap the frame renders inside (`max-w-160` = 40rem). */
-const MAX_COLUMN_WIDTH = 640
 /** Ignore sub-pixel/rounding churn so a vh-sized page can't oscillate. */
 const RESIZE_TOLERANCE = 4
 
@@ -380,7 +378,6 @@ function InlineHtmlFrame({
   const [doc, setDoc] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const [measured, setMeasured] = useState<number | null>(null)
-  const [contentWidth, setContentWidth] = useState<number | null>(null)
 
   // One token per mount: the message listener only trusts reports from the
   // document THIS mount injected, so two previews in one transcript (or a
@@ -476,13 +473,6 @@ function InlineHtmlFrame({
         Math.abs(next.height - (prev ?? initialHeight ?? DEFAULT_HEIGHT)) > RESIZE_TOLERANCE ? next.height : prev
       )
 
-      // Width adopts ONCE, from the first report — measured at full column
-      // width, so it is the content's intrinsic span. Tracking width live
-      // would feedback-loop: %-width children reflow narrower every time
-      // the frame shrinks, spiraling toward zero.
-      if (next.width > 0) {
-        setContentWidth(prev => prev ?? next.width)
-      }
     }
 
     window.addEventListener('message', onMessage)
@@ -508,13 +498,8 @@ function InlineHtmlFrame({
   }
 
   const height = measured ?? initialHeight ?? DEFAULT_HEIGHT
-  // Left-aligned in the message flow, like an image: the frame is only as
-  // wide as its content (capped at the column). Fluid pages measure the
-  // full viewport and stay full-bleed.
-  const width = contentWidth !== null ? Math.min(contentWidth, MAX_COLUMN_WIDTH) : undefined
-
   return (
-    <span className="my-2 block w-full max-w-160">
+    <span className="my-2 block w-full min-w-0">
       {framedDoc === null ? (
         <span
           className="block w-full animate-pulse rounded-md bg-[color-mix(in_srgb,currentColor_4%,transparent)]"
@@ -522,8 +507,8 @@ function InlineHtmlFrame({
         />
       ) : (
         <span
-          className="relative block max-w-full transition-[height] duration-200"
-          style={{ height, width: width ?? '100%' }}
+          className="relative block w-full min-w-0 transition-[height] duration-200"
+          style={{ height }}
         >
           <PreviewDocumentFrame
             className="absolute inset-0 size-full border-0 bg-transparent"

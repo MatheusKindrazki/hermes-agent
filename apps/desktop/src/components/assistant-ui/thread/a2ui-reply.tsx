@@ -34,6 +34,7 @@ export default function A2uiReply({ text }: { text: string }) {
     const key = 'kindra.a2ui.reply.v1.' + JSON.stringify([stored || owner, messageId, surface.surfaceId])
     const read = (): Attempt | null => JSON.parse(localStorage.getItem(key) || 'null')
     const controls = document.createElement('fieldset')
+    controls.className = 'w-full min-w-0'
     const status = document.createElement('small')
     status.setAttribute('role', 'status')
 
@@ -144,5 +145,5 @@ export default function A2uiReply({ text }: { text: string }) {
     }
   }, [messageId, owner, stored, text, thread, view])
 
-  return <div ref={host} />
+  return <div className="w-full min-w-0" ref={host} />
 }
