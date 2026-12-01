@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $displayTimestamps } from '@/store/display-timestamps'
+import { $interfaceMode } from '@/store/interface-mode'
 import { clearAllPrompts, setApprovalRequest } from '@/store/prompts'
 import { $activeSessionId } from '@/store/session'
 import { clearDismissedToolRows } from '@/store/tool-dismiss'
@@ -356,6 +357,7 @@ const GroupHarness = ({ message }: { message: ThreadMessage }) => (
 )
 
 beforeEach(() => {
+  $interfaceMode.set('advanced')
   clearAllPrompts()
   $activeSessionId.set('sess-1')
   $toolDisclosureStates.set({})
@@ -367,6 +369,17 @@ afterEach(() => {
   clearAllPrompts()
   $activeSessionId.set(null)
   clearDismissedToolRows()
+})
+
+it('keeps a live run in one disclosure in simple mode and reveals both calls on demand', async () => {
+  $interfaceMode.set('simple')
+  const { container } = render(<GroupHarness message={groupedPendingMessage()} />)
+  const toggle = await screen.findByRole('button', { name: /^Thinking/ })
+  expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+  fireEvent.click(toggle)
+  await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(2))
+  fireEvent.click(toggle)
+  expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
 })
 
 describe('settled tool run', () => {
