@@ -1,3 +1,5 @@
+import type { PromptSubmitParams } from '@hermes/shared'
+
 import type { SessionOwnerScope } from '@/store/session-request-router'
 
 // Which gateways refused prompt.submit's `display_text` as an unknown key. Both dispatchers validate
@@ -28,4 +30,69 @@ export function markGatewayLacksDisplayText(key: string): void {
 /** Tests only: forget every probed gateway. */
 export function resetDisplayTextProbes(): void {
   lacking.clear()
+}
+
+// The contract caps the label; the gateway would truncate anyway, the client just never sends more.
+const MAX_DISPLAY_TEXT = 240
+
+/** prompt.submit's `display_text`: what the transcript shows for a send whose text is not what the
+ *  person typed (an A2UI card reply travels as a JSON envelope; a /skill send as the expanded body).
+ *  The gateway persists it as `display_metadata.display_text`, so history reads like the bubble. */
+export function displayTextParams(displayText: string | undefined): Pick<PromptSubmitParams, 'display_text'> {
+  const label = displayText?.trim().slice(0, MAX_DISPLAY_TEXT)
+
+  return label ? { display_text: label } : {}
+}
+
+/** A gateway refusing an unknown params key BEFORE admission. Both dispatchers validate params
+ *  against the declared contract before any handler runs: the legacy route answers 4000
+ *  (tui_gateway/rpc_dispatch.py → contracts/registry.validate_params), the canonical owner 4001
+ *  `invalid_params` with the offending keys in `data.fields` (gateway/session_controls.py). Matched
+ *  on the code and that structured reason, never on message prose. */
+export function isUnknownParamRefusal(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('code' in error)) {
+    return false
+  }
+
+  const { code, data } = error as { code?: unknown; data?: unknown }
+
+  if (code === 4000) {
+    return true
+  }
+
+  const detail = data as { reason?: unknown; fields?: unknown } | undefined
+
+  return (
+    code === 4001 &&
+    detail?.reason === 'invalid_params' &&
+    (!Array.isArray(detail.fields) || detail.fields.includes('display_text'))
+  )
+}
+
+/** Send once with the label. A gateway older than `display_text` refuses it as an unknown key
+ *  before admitting anything: remember that gateway and resend the identical submission without
+ *  the label. The text still lands; only that row's label is lost. Every other error propagates. */
+export async function submitWithDisplayTextFallback<T>(
+  owner: SessionOwnerScope,
+  params: Record<string, unknown>,
+  send: (params: Record<string, unknown>) => Promise<T>
+): Promise<T> {
+  const key = displayTextProbeKey(owner)
+
+  if (gatewayLacksDisplayText(key)) {
+    delete params.display_text
+  }
+
+  try {
+    return await send(params)
+  } catch (error) {
+    if (!('display_text' in params) || !isUnknownParamRefusal(error)) {
+      throw error
+    }
+
+    markGatewayLacksDisplayText(key)
+    const { display_text: _label, ...withoutLabel } = params
+
+    return send(withoutLabel)
+  }
 }

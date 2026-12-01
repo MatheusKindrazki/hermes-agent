@@ -1,4 +1,4 @@
-import { type PromptSubmitParams, type PromptSubmitResult } from '@hermes/shared'
+import { type PromptSubmitResult } from '@hermes/shared'
 import { type MutableRefObject, useCallback } from 'react'
 
 import { getSession, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } from '@/hermes'
@@ -50,7 +50,7 @@ import { routeTargetFromToken, sessionContextDrift } from '../session-context-dr
 import type { CreateBackendSessionForSend } from '../use-session-actions/create-overrides'
 import { resolveSessionOwner, resolveSessionProfile } from '../use-session-actions/utils'
 
-import { displayTextProbeKey, gatewayLacksDisplayText, markGatewayLacksDisplayText } from './display-text-support'
+import { displayTextParams, submitWithDisplayTextFallback } from './display-text-support'
 import {
   adoptPreparedSubmission,
   type PreparedSubmission,
@@ -213,31 +213,6 @@ function isPreAdmissionRefusal(error: unknown): boolean {
   const { code, message } = error as { code?: unknown; message?: unknown }
 
   return code === 4094 || (code === 4000 && typeof message === 'string' && /submission_id/.test(message))
-}
-
-/** A gateway refusing an unknown params key BEFORE admission. Both dispatchers validate params
- *  against the declared contract before any handler runs: the legacy route answers 4000
- *  (tui_gateway/rpc_dispatch.py → contracts/registry.validate_params), the canonical owner 4001
- *  `invalid_params` with the offending keys in `data.fields` (gateway/session_controls.py). Matched
- *  on the code and that structured reason, never on message prose. */
-function isUnknownParamRefusal(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('code' in error)) {
-    return false
-  }
-
-  const { code, data } = error as { code?: unknown; data?: unknown }
-
-  if (code === 4000) {
-    return true
-  }
-
-  const detail = data as { reason?: unknown; fields?: unknown } | undefined
-
-  return (
-    code === 4001 &&
-    detail?.reason === 'invalid_params' &&
-    (!Array.isArray(detail.fields) || detail.fields.includes('display_text'))
-  )
 }
 
 function resolveSubmissionId(retainedId: string | undefined, options?: SubmitTextOptions) {
@@ -1112,17 +1087,12 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
           .filter(attachment => attachment.kind === 'image' && attachment.mime)
           .map(attachment => ({ path: attachment.path!, mime: attachment.mime! }))
 
-        // What the transcript shows for this send when it is not the text the agent receives (an
-        // A2UI card reply travels as a JSON envelope; a /skill send as the expanded body). The
-        // gateway persists it as `display_metadata.display_text`, so history reads like the bubble.
-        // Capped at the contract's limit; an older gateway refuses the key, see isUnknownParamRefusal.
-        const displayText: PromptSubmitParams['display_text'] = options?.displayText?.trim().slice(0, 240) || undefined
-
         const submitParams = (targetId: string) => ({
           session_id: targetId,
           text,
           submission_id: submissionId,
-          ...(displayText && { display_text: displayText }),
+          // The transcript's reading of a machine-shaped send (an A2UI card reply); see display-text-support.
+          ...displayTextParams(options?.displayText),
           ...(imageAttachments.length && { attachments: imageAttachments }),
           ...(interrupted && { interrupted }),
           // Off-screen widget intent: the gateway types the persisted user
@@ -1155,7 +1125,6 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
           params: submitParams(liveSessionId)
         }
 
-        const displayTextProbe = displayTextProbeKey(prepared.owner)
         const retryKey = retainedKey ?? (await preparedSubmissionSlot(retryKeyForTarget()))
         await writePreparedSubmission(retryKey, prepared)
 
@@ -1186,36 +1155,23 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
             sessionId,
             recoverStoredSessionId,
             liveId =>
-              withSessionBusyRetry(async function attempt(
-                params: Record<string, unknown> = { ...prepared.params, session_id: liveId }
-              ): Promise<SubmitReceipt> {
+              withSessionBusyRetry(async () => {
                 // Recovery can re-enter this callback within the same submit.
                 // An identityless write cannot be deduplicated after a lost ACK.
                 if (prepared.legacyAttempted) {
                   throw new Error('Legacy submission acknowledgement is unknown; automatic retry is unsafe')
                 }
 
-                if (gatewayLacksDisplayText(displayTextProbe)) {
-                  delete params.display_text
-                }
+                const params: Record<string, unknown> = { ...prepared.params, session_id: liveId }
 
                 try {
-                  return await requestGateway<SubmitReceipt>('prompt.submit', params, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS)
+                  return await submitWithDisplayTextFallback(prepared.owner, params, p =>
+                    requestGateway<SubmitReceipt>('prompt.submit', p, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS))
                 } catch (error) {
                   // A retry whose payload no longer matches its admitted original (an attachment send
                   // offered back as text) is that original: settled as the dedupe it is, no new turn.
                   if (isAdmittedSubmissionConflict(error)) {
                     return { status: 'terminal', submission_id: submissionId }
-                  }
-
-                  // A gateway older than `display_text` refused the label as an unknown key before
-                  // admitting anything: resend the same submission without it and skip the key for
-                  // this gateway from now on. The text still lands; only that row's label is lost.
-                  if ('display_text' in params && isUnknownParamRefusal(error)) {
-                    markGatewayLacksDisplayText(displayTextProbe)
-                    const { display_text: _label, ...withoutLabel } = params
-
-                    return attempt(withoutLabel)
                   }
 
                   // 4094 is an explicit PRE-admission capability refusal; 4000 is the
