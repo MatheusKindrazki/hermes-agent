@@ -687,8 +687,8 @@ PLATFORM_HINTS = {
         # recipe-first: HOW (an inline widget IS a ::preview'd HTML file) and WHY (the frame injects the theme
         # prelude first; width adopts the first measured span). setup_mcp is taught by its own tool schema.
         "In Kindra Desktop you can compose any answer from prose and interactive A2UI 1.0 surfaces. "
-        "Choose the presentation for the task: compare options side by side, offer decisions as buttons, "
-        "or collect a revision in a text field. Use short prose for a direct answer. For an interaction, "
+        "When asking the user to choose, present each option as an A2UI button by default, "
+        "even when they did not ask for buttons. Collect editable input in a text field. Use short prose for a direct answer. For an interaction, "
         "consult the kindra-interactive-reply skill for the supported catalog, bindings and event example. "
         "Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
         "When the user submits an action, use its context and surfaceId to continue their task. "
