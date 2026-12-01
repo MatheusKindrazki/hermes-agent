@@ -382,6 +382,74 @@ it('keeps a live run in one disclosure in simple mode and reveals both calls on 
   expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
 })
 
+// A read, a write (a scratch HTML file for a preview) and the reply. In simple mode the write is
+// scaffolding for the deliverable; only a write that went wrong is something the person must see.
+function writeAmongActivityMessage(outcome: 'failed' | 'ok'): ThreadMessage {
+  return {
+    id: `assistant-write-${outcome}`,
+    role: 'assistant',
+    content: [
+      {
+        type: 'tool-call',
+        toolCallId: 'read-w',
+        toolName: 'read_file',
+        args: { path: '/repo/index.html' },
+        argsText: JSON.stringify({ path: '/repo/index.html' }),
+        result: { content: '<html></html>' }
+      },
+      {
+        type: 'tool-call',
+        toolCallId: 'write-w',
+        toolName: 'write_file',
+        args: { path: '/tmp/preview.html', content: '<html></html>' },
+        argsText: JSON.stringify({ path: '/tmp/preview.html' }),
+        // A diff-less completed write renders nothing anywhere (fallback.tsx), so the success
+        // carries its diff: the card that would otherwise sit in place is what has to fold.
+        result:
+          outcome === 'ok'
+            ? { success: true, path: '/tmp/preview.html', inline_diff: '--- /dev/null\n+++ b/preview.html\n+<html></html>' }
+            : { success: false, error: 'EACCES: permission denied, open /tmp/preview.html' }
+      },
+      { type: 'text', text: 'Pronto.' }
+    ],
+    status: { type: 'complete', reason: 'stop' },
+    createdAt,
+    metadata: {
+      unstable_state: null,
+      unstable_annotations: [],
+      unstable_data: [],
+      steps: [],
+      custom: {}
+    }
+  } as unknown as ThreadMessage
+}
+
+describe('a file write in simple mode', () => {
+  const disclosure = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>('[data-slot="compact-activity"] button[aria-expanded]')
+
+  it('folds a successful write into the activity disclosure with the rest of the run', async () => {
+    $interfaceMode.set('simple')
+    const { container } = render(<GroupHarness message={writeAmongActivityMessage('ok')} />)
+
+    await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+    fireEvent.click(disclosure(container)!)
+    await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(2))
+  })
+
+  it('keeps a failed write in place while the rest of the run still collapses', async () => {
+    $interfaceMode.set('simple')
+    const { container } = render(<GroupHarness message={writeAmongActivityMessage('failed')} />)
+
+    await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    const rows = container.querySelectorAll('[data-tool-row]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].closest('[data-slot="compact-activity"]')).toBeNull()
+    expect(rows[0].textContent).toContain('preview.html')
+  })
+})
+
 describe('settled tool run', () => {
   it('collapses to a summary line naming the work', async () => {
     const { container } = render(<GroupHarness message={settledRunMessage()} />)
