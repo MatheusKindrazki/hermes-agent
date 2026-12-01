@@ -12,6 +12,7 @@ verifying — mocking the resolver would hide exactly the class of bug
 this test covers.
 """
 
+import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -91,3 +92,33 @@ class TestEmbeddedTuiPaneClarifier:
         assert out == PLATFORM_HINTS["tui"], (
             f"HERMES_DESKTOP_TERMINAL={val!r} should not trigger clarifier"
         )
+
+
+class TestDesktopHintTeachesInteractiveReplies:
+    """Kindra Desktop renders ``a2ui`` fences (apps/desktop thread/a2ui-input.ts). A shared desktop
+    gateway serves profiles whose skills folder may never have synced the bundled skill, so the
+    stable prompt itself has to carry a contract the desktop parser accepts."""
+
+    A2UI_CATALOG = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+    A2UI_COMPONENTS = {"Card", "Row", "Column", "Text", "Button", "TextField"}
+
+    def test_desktop_prompt_example_is_a_surface_the_desktop_parser_accepts(self, monkeypatch):
+        monkeypatch.delenv("HERMES_DESKTOP_TERMINAL", raising=False)
+        stable = _stable_prompt(_make_agent(platform="desktop"))
+        fence = stable[stable.index("```a2ui\n") + len("```a2ui\n"):]
+        [message] = json.loads(fence[: fence.index("\n```")])
+        assert set(message) == {"version", "createSurface"} and message["version"] == "1.0"
+        surface = message["createSurface"]
+        assert surface["catalogId"] == self.A2UI_CATALOG
+        ids = [component["id"] for component in surface["components"]]
+        assert ids[0] == "root" and len(ids) == len(set(ids))
+        assert {component["component"] for component in surface["components"]} <= self.A2UI_COMPONENTS
+        bound = {component["value"]["@path"] for component in surface["components"] if component["component"] == "TextField"}
+        assert bound == {"/" + key for key in surface["dataModel"]}
+        assert "end the turn and wait" in stable
+        assert "kindra-interactive-reply" in stable
+
+    @pytest.mark.parametrize("platform", ["tui", "cli", "api_server", "cron"])
+    def test_other_platforms_do_not_carry_the_desktop_contract(self, platform, monkeypatch):
+        monkeypatch.delenv("HERMES_DESKTOP_TERMINAL", raising=False)
+        assert "```a2ui" not in _stable_prompt(_make_agent(platform=platform))

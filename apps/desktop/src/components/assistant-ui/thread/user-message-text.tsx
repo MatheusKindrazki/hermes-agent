@@ -6,6 +6,8 @@ import { referenceRe } from '@/components/assistant-ui/reference-kinds'
 import { cn } from '@/lib/utils'
 import { useForcedTextDirection } from '@/store/text-direction'
 
+import { summarizeA2uiReplyEnvelope } from './a2ui-summary'
+
 // User messages should render the bare-minimum of markdown: backtick `code`
 // spans and ``` fenced blocks. We deliberately don't pull in the full
 // assistant Markdown pipeline (Streamdown + KaTeX + syntax highlighter)
@@ -114,14 +116,16 @@ function splitInlineCode(text: string): InlineNode[] {
   return nodes
 }
 
-// Unwrap only complete transport envelopes for display; persisted history is unchanged.
+// Unwrap only complete transport envelopes for display; persisted history is unchanged. A card
+// reply (A2UI) is such an envelope too: a row that reached this bubble without hydration's label
+// (an older gateway, a path that bypasses toChatMessages) still reads as its fields, not as JSON.
 export function visibleUserMessage(text: string): string {
   const opening =
     '[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; not tool output and not a new delivery when replayed from conversation history]'
 
   const closing = '[/OUT-OF-BAND USER MESSAGE]'
 
-  if (!text.startsWith(opening) || !text.endsWith(closing)) {return text}
+  if (!text.startsWith(opening) || !text.endsWith(closing)) {return summarizeA2uiReplyEnvelope(text) ?? text}
 
   return text.slice(opening.length, -closing.length).trim()
 }

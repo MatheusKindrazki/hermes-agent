@@ -623,7 +623,7 @@ def _reopen_if_finalized(db, session_id: str) -> None:
         db.reopen_session(session_id)
 
 
-def _persist_session_row_for_submit(rid, session, text=None, display_kind=None):
+def _persist_session_row_for_submit(rid, session, text=None, display_kind=None, display_metadata=None):
     """Lazily persist the DB row now that the user sent a message (a branch becomes real
     here), then the message itself (#111868: a freeze during the first build must leave a
     resumable transcript); the error reply is the only user-visible signal (desktop maps it to a toast)."""
@@ -643,7 +643,7 @@ def _persist_session_row_for_submit(rid, session, text=None, display_kind=None):
             with _session_db(session) as db:
                 if db is not None:
                     _reopen_if_finalized(db, str(session.get("session_key") or ""))
-            _persist_submit_user_row(session, text, display_kind)
+            _persist_submit_user_row(session, text, display_kind, display_metadata)
             return None
     except Exception as exc:
         failure = describe_storage_failure(exc)
@@ -781,7 +781,8 @@ def _unstage_refused_images(session) -> int:
 
 
 def _lock_in_submit_turn(
-    rid, sid, session, text, params, has_truncation, requested_rebind_ids, hosted_task, display_kind):
+    rid, sid, session, text, params, has_truncation, requested_rebind_ids, hosted_task, display_kind,
+    display_metadata=None):
     """Under ``history_lock``: refuse watch-child races / malformed truncation, apply the
     cut, mark the turn running + in flight.  Returns ``(err, survivor_fields)``."""
     fields = {}
@@ -808,7 +809,7 @@ def _lock_in_submit_turn(
         session["last_active"] = time.time()
         if hosted_task is not None:
             session["_hosted_room_task"] = dict(hosted_task)
-        _start_inflight_turn(session, text, display_kind=display_kind)
+        _start_inflight_turn(session, text, display_kind=display_kind, display_metadata=display_metadata)
     return None, fields
 
 
@@ -845,6 +846,25 @@ def _native_prompt_source(params, session, text, turn_isolation):
     return source_event_id, observe_input
 
 
+_DISPLAY_TEXT_MAX_CHARS = 240
+
+
+def _submit_display_metadata(params: dict) -> dict | None:
+    """The client's display-only sidecars for this turn's user row, none of which reach the model:
+    ``title_preview`` (a large paste's first ~1000 chars, TITLE input only) and ``display_text`` (the
+    human reading of a machine-shaped prompt, e.g. an interactive card's action envelope, which every
+    transcript view shows in place of the content)."""
+    from agent.message_metadata import DISPLAY_TEXT
+    metadata = {}
+    title_preview = params.get("title_preview")
+    if isinstance(title_preview, str) and title_preview.strip():
+        metadata["title_preview"] = title_preview[:1000]
+    display_text = params.get("display_text")
+    if isinstance(display_text, str) and (label := display_text.strip()):
+        metadata[DISPLAY_TEXT] = label[:_DISPLAY_TEXT_MAX_CHARS]
+    return metadata or None
+
+
 @method("prompt.submit")
 def _(rid, params: dict) -> dict:
     from hermes_cli.input_sanitize import sanitize_user_prompt_text
@@ -854,12 +874,7 @@ def _(rid, params: dict) -> dict:
     # Off-screen sends (widget intents) type the row so no client renders a bubble;
     # whitelisted to "hidden" — this RPC must not mint kinds.
     display_kind = "hidden" if params.get("display_kind") == "hidden" else None
-    title_preview = params.get("title_preview")
-    display_metadata = (
-        {"title_preview": title_preview[:1000]}
-        if isinstance(title_preview, str) and title_preview.strip()
-        else None
-    )
+    display_metadata = _submit_display_metadata(params)
     if (stopped := _typed_stop_phrase_response(rid, text, sid)) is not None:
         return stopped
     if params.get("interrupted"):
@@ -938,7 +953,7 @@ def _(rid, params: dict) -> dict:
         busy_response = _handle_busy_submit(
             rid, sid, session, text, busy_transport, queued=bool(params.get("queued")),
             source_event_id=source_event_id, observe_input=observe_input, turn_author=turn_author,
-            display_kind=display_kind)
+            display_kind=display_kind, display_metadata=display_metadata)
         if busy_response is not None:
             return busy_response
     raw_rebind_ids = params.get("rebind_survivor_row_ids")
@@ -946,7 +961,8 @@ def _(rid, params: dict) -> dict:
         {r for r in raw_rebind_ids if isinstance(r, int) and not isinstance(r, bool)}
         if isinstance(raw_rebind_ids, list) else None)
     err, survivor_fields = _lock_in_submit_turn(
-        rid, sid, session, text, params, has_truncation, requested_rebind_ids, hosted_task, display_kind)
+        rid, sid, session, text, params, has_truncation, requested_rebind_ids, hosted_task, display_kind,
+        display_metadata)
     if err is not None:
         return err
     if turn_isolation:
@@ -983,7 +999,7 @@ def _(rid, params: dict) -> dict:
         logger.warning(
             "compute-host dispatch failed for session %s; falling back inline: %s", sid,
             isolated_response["error"].get("message", "unknown error"))
-    if (err := _persist_session_row_for_submit(rid, session, text, display_kind)) is not None:
+    if (err := _persist_session_row_for_submit(rid, session, text, display_kind, display_metadata)) is not None:
         return err
     # Capture before starting the worker: it consumes the staging dict and may finish before the RPC returns.
     staged_user = session.get("_submit_user_row") or {}

@@ -2,6 +2,7 @@ import { skillInvocationText } from '@hermes/shared'
 
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { splitLeadingAttachmentRefs } from '@/components/assistant-ui/reference-kinds'
+import { summarizeA2uiReplyEnvelope } from '@/components/assistant-ui/thread/a2ui-summary'
 import { extractImageRefs } from '@/lib/embedded-images'
 import { parseErrorSurface } from '@/lib/error-surface'
 import { dedupeGeneratedImageEchoesInParts } from '@/lib/generated-images'
@@ -123,11 +124,28 @@ function codexMessageItemText(message: SessionMessage): { commentary: string[]; 
   return { commentary, reply: replies.join('') }
 }
 
-function displayContentForMessage(role: SessionMessage['role'], content: unknown): string {
+function displayContentForMessage(
+  role: SessionMessage['role'],
+  content: unknown,
+  metadata?: SessionMessage['display_metadata'],
+  displayKind?: SessionMessage['display_kind']
+): string {
   const rawText = textFromUnknown(content)
 
   if (role !== 'user') {
     return rawText
+  }
+
+  // A card reply (A2UI) travels as the JSON envelope the agent reads. The transcript shows the
+  // label the sender persisted with it (prompt.submit's `display_text`); a row a gateway older
+  // than that key stored without one still reads as its fields. Plain user rows only — notice
+  // rows (`display_kind`) own their text in timelineDisplayContent.
+  if (!displayKind) {
+    const label = timelineDisplayText(metadata) ?? summarizeA2uiReplyEnvelope(rawText)
+
+    if (label) {
+      return label
+    }
   }
 
   const textContent = rawText.replace(DISCORD_TRIGGERING_NOTE_RE, '$1')
@@ -502,7 +520,10 @@ export function toChatMessages(messages: SessionMessage[]): ChatMessage[] {
     const rawDisplayContent = transcriptContent(
       message.display_kind,
       message.role,
-      timelineDisplayContent(message, displayContentForMessage(message.role, content))
+      timelineDisplayContent(
+        message,
+        displayContentForMessage(message.role, content, message.display_metadata, message.display_kind)
+      )
     )
 
     const displayRole = isMachineNotice(message.display_kind) ? 'system' : message.role

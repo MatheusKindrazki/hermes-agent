@@ -50,6 +50,7 @@ import { routeTargetFromToken, sessionContextDrift } from '../session-context-dr
 import type { CreateBackendSessionForSend } from '../use-session-actions/create-overrides'
 import { resolveSessionOwner, resolveSessionProfile } from '../use-session-actions/utils'
 
+import { displayTextParams, submitWithDisplayTextFallback } from './display-text-support'
 import {
   adoptPreparedSubmission,
   type PreparedSubmission,
@@ -1090,6 +1091,8 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
           session_id: targetId,
           text,
           submission_id: submissionId,
+          // The transcript's reading of a machine-shaped send (an A2UI card reply); see display-text-support.
+          ...displayTextParams(options?.displayText),
           ...(imageAttachments.length && { attachments: imageAttachments }),
           ...(interrupted && { interrupted }),
           // Off-screen widget intent: the gateway types the persisted user
@@ -1162,7 +1165,8 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
                 const params: Record<string, unknown> = { ...prepared.params, session_id: liveId }
 
                 try {
-                  return await requestGateway<SubmitReceipt>('prompt.submit', params, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS)
+                  return await submitWithDisplayTextFallback(prepared.owner, params, p =>
+                    requestGateway<SubmitReceipt>('prompt.submit', p, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS))
                 } catch (error) {
                   // A retry whose payload no longer matches its admitted original (an attachment send
                   // offered back as text) is that original: settled as the dedupe it is, no new turn.

@@ -4131,6 +4131,18 @@ html [data-chat-surface][data-chat-persona] [data-slot='aui_assistant-message-co
   box-shadow: none !important;
 }
 
+/* The same skin (any theme that renders prose parts as fit-content pills) must not size a prose
+   part that holds an interactive surface or an inline preview: those are not prose. A pill shrinks
+   to the inputs' intrinsic width, the fields wrap and the card sits narrow in a wide window. One
+   more qualifier than the skin's html[data-grok-chat-look] rule, so this wins on specificity. */
+html
+  [data-slot='aui_assistant-message-root']
+  [data-slot='aui_assistant-message-content']
+  > .aui-md:has([data-slot='kindra-a2ui-surface'], [data-slot='inline-preview']) {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
 .chat-persona-header {
   padding-block: 0.625rem;
 }

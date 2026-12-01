@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import { toolLabels } from '@/lib/connector-tools'
-import { isCardTool, isSilentTool } from '@/lib/tool-render-class'
+import { isCardTool, isFileEditTool, isSilentTool } from '@/lib/tool-render-class'
 import { $interfaceMode } from '@/store/interface-mode'
 import { $reasoningCollapsedByDefault, $showReasoning } from '@/store/reasoning-disclosure'
 import { $showToolActivity } from '@/store/tool-activity'
@@ -47,8 +47,10 @@ function CompactParts() {
         const name = part.toolName
         const exitCode = parseMaybeObject(part.result).exit_code
 
+        // Simple mode shows the deliverable (prose, a surface, a preview); a routine file write is
+        // scaffolding here and folds into the activity. Its failures and exit codes still stay put below.
         if (
-          isCardTool(name) ||
+          (isCardTool(name) && !isFileEditTool(name)) ||
           part.status?.type === 'requires-action' ||
           toolCallFailed(part) ||
           (typeof exitCode === 'number' && exitCode !== 0) ||

@@ -32967,6 +32967,18 @@
             "default": null,
             "title": "Title Preview"
           },
+          "display_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Text"
+          },
           "truncate_before_user_ordinal": {
             "anyOf": [
               {

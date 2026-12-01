@@ -13,7 +13,7 @@ it('renders the Curitiba reply from an older gateway and submits the selected op
   const buttons = renderSurface(message.createSurface, submit).querySelectorAll('button')
   expect(Array.from(buttons, b => b.textContent)).toEqual(['A. Natureza', 'B. Arte e café', 'C. Gastronomia'])
   buttons[1].click()
-  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ context: { option: 'B', label: 'Arte e café' } }))
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({ context: { option: 'B', label: 'Arte e café' } }), 'B. Arte e café')
 })
 
 it('leaves informational lists and existing A2UI surfaces alone', () => {

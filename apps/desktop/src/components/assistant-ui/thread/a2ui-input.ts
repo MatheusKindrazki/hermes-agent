@@ -1,8 +1,10 @@
 export function parseReply(text: string, catalogId: string) {
   const source = text.trim()
-  if (source.length > 32_768 || !source.startsWith('```a2ui\n') || !source.endsWith('\n```')) throw Error('Invalid A2UI fence')
+
+  if (source.length > 32_768 || !source.startsWith('```a2ui\n') || !source.endsWith('\n```')) {throw Error('Invalid A2UI fence')}
   const messages = JSON.parse(source.slice(8, -4))
-  if (!Array.isArray(messages) || messages.length !== 1) throw Error('Expected one surface')
+
+  if (!Array.isArray(messages) || messages.length !== 1) {throw Error('Expected one surface')}
   const envelope = messages[0]
   const surface = envelope?.createSurface
   const allowed = new Set(['Card', 'Row', 'Column', 'Text', 'Button', 'TextField'])

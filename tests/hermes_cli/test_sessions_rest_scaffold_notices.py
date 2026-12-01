@@ -119,3 +119,26 @@ def test_rest_projection_keeps_steer_row_without_marker_as_is():
     assert len(projected) == 1
     assert "display_content" not in projected[0]
     assert projected[0]["content"] == "plain legacy text"
+
+
+def test_rest_projection_shows_a_client_label_as_display_content():
+    """An interactive-card action is stored as the JSON envelope the model received; the client's
+    ``display_text`` label is what the timeline shows (the same rule as session.resume). A
+    pre_llm_call veto's withheld text is a security projection, so it wins over a label."""
+    from agent.message_metadata import PRE_LLM_BLOCK_WITHHELD_PROMPT, WITHHELD_PROMPT
+
+    action = {"role": "user", "id": 41, "content": '{"version":"1.0","action":{"name":"confirmar"}}',
+              "display_metadata": {"display_text": "Montar pauta · Assunto: Aurora 731"}, "timestamp": 9.0}
+    withheld = {"role": "user", "id": 42, "content": PRE_LLM_BLOCK_WITHHELD_PROMPT,
+                "display_metadata": {WITHHELD_PROMPT: "what I typed", "display_text": "a label"}, "timestamp": 10.0}
+
+    projected = _project_for_display([action, withheld])
+    by_id = {message["id"]: message for message in projected}
+
+    assert by_id[41]["display_content"] == "Montar pauta · Assunto: Aurora 731"
+    # Export/inspection consumers keep the envelope and the metadata that explains the label.
+    assert by_id[41]["content"] == action["content"]
+    assert by_id[41]["display_metadata"] == action["display_metadata"]
+    assert by_id[42]["display_content"] == "what I typed"
+    # Input rows are not mutated in place.
+    assert "display_content" not in action

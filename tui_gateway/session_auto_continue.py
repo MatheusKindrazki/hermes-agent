@@ -146,10 +146,12 @@ def _ac_inflight_original(session: dict) -> str:
 
 
 def _enqueue_prompt(session: dict, text: Any, transport: Any, image_paths: list[str] | None = None,
-                    turn_author: dict | None = None, source_event_id: str | None = None, observe_input: bool = False) -> dict | None:
+                    turn_author: dict | None = None, source_event_id: str | None = None, observe_input: bool = False,
+                    display_metadata: dict | None = None) -> dict | None:
     """Queue a message for the next turn. Text-only arrivals share a slot and merge losslessly (like the
-    consecutive-user merge in ``repair_message_sequence``); image-bearing and authored ones stay separate
-    envelopes so attachment chronology and the sender survive. ``transport`` is pinned so the drained turn
+    consecutive-user merge in ``repair_message_sequence``); image-bearing, authored and client-labelled
+    (``display_metadata``) ones stay separate envelopes so attachment chronology, the sender and the label's
+    one-prompt meaning survive. ``transport`` is pinned so the drained turn
     streams to its sender. Returns the envelope dict the text landed in (the merged head on a merge)
     so the caller can attach durable state to it; None when the text was dropped as a duplicate."""
     image_paths = list(image_paths or [])
@@ -161,6 +163,7 @@ def _enqueue_prompt(session: dict, text: Any, transport: Any, image_paths: list[
         if source_event_id: entry["source_event_id"] = source_event_id
         if image_paths: entry["image_paths"] = image_paths
         if turn_author: entry["turn_author"] = turn_author
+        if display_metadata: entry["display_metadata"] = display_metadata
         if session.get("queued_prompt"):
             session.setdefault("queued_prompts", []).append(entry)
         else:
@@ -176,11 +179,12 @@ def _enqueue_prompt(session: dict, text: Any, transport: Any, image_paths: list[
     if text_only and not turn_author and text.strip() == _ac_inflight_original(session) != "":
         return None
     queued = {"text": text, "transport": transport, **({"image_paths": image_paths} if image_paths else {}),
-              **({"turn_author": turn_author} if turn_author else {})}
+              **({"turn_author": turn_author} if turn_author else {}),
+              **({"display_metadata": display_metadata} if display_metadata else {})}
     existing = session.get("queued_prompt")
-    if (existing and text_only and not turn_author and isinstance(existing.get("text"), str)
+    if (existing and text_only and not turn_author and not display_metadata and isinstance(existing.get("text"), str)
             and not existing.get("image_paths") and not existing.get("turn_author")
-            and not existing.get("observation_isolated")
+            and not existing.get("display_metadata") and not existing.get("observation_isolated")
             and not session.get("queued_prompts")):
         prev = existing["text"]
         existing["text"] = f"{prev}\n\n{text}" if prev and text else (prev or text)
@@ -357,7 +361,7 @@ def _persist_queued_user_row(session: dict, envelope: dict, display_kind: str | 
     from hermes_state_common import QUEUED_PROMPT_METADATA_KEY
     staged = _write_submit_user_row(
         session, envelope.get("text"), display_kind,
-        accept_metadata={QUEUED_PROMPT_METADATA_KEY: True})
+        display_metadata={**(envelope.get("display_metadata") or {}), QUEUED_PROMPT_METADATA_KEY: True})
     if staged is not None:
         envelope["_submit_user_row"] = staged
         if display_kind:
@@ -384,11 +388,12 @@ def _replace_queued_user_row_for_turn(session: dict, queued: dict, is_dispatchin
     # still-queued envelopes keep the never-drained marker (#125577) so a restart between drains
     # retires the row rather than gluing the never-run prompt into the previous turn.
     if is_dispatching:
-        _persist_submit_user_row(session, queued.get("text"), queued.get("_queued_display_kind"))
+        _persist_submit_user_row(session, queued.get("text"), queued.get("_queued_display_kind"),
+                                 queued.get("display_metadata"))
     else:
         from hermes_state_common import QUEUED_PROMPT_METADATA_KEY
         _persist_submit_user_row(session, queued.get("text"), queued.get("_queued_display_kind"),
-                                 accept_metadata={QUEUED_PROMPT_METADATA_KEY: True})
+                                 {**(queued.get("display_metadata") or {}), QUEUED_PROMPT_METADATA_KEY: True})
     fresh = session.get("_submit_user_row")
     if not (isinstance(fresh, dict) and isinstance(fresh.get("_row_id"), int)):
         return None  # re-append wrote nothing: keep the accept-time row active
@@ -415,7 +420,8 @@ def _replace_queued_user_row_for_turn(session: dict, queued: dict, is_dispatchin
 
 
 def _handle_busy_submit(rid, sid: str, session: dict, text: Any, transport: Any, queued: bool = False,
-                        turn_author: dict | None = None, display_kind: str | None = None, source_event_id: str | None = None, observe_input: bool = False) -> dict | None:
+                        turn_author: dict | None = None, display_kind: str | None = None, source_event_id: str | None = None, observe_input: bool = False,
+                        display_metadata: dict | None = None) -> dict | None:
     """Apply ``display.busy_input_mode`` to a mid-turn prompt instead of rejecting it (rejection made clients busy-retry
     and drop sends): ``interrupt`` (default) → redirect, falling back to hard interrupt + queue; ``queue`` → queue only;
     ``steer`` → inject after the current atomic action. ``queued=True`` (client queue drain) forces queue mode: a "run
@@ -453,7 +459,8 @@ def _handle_busy_submit(rid, sid: str, session: dict, text: Any, transport: Any,
             if image_paths:
                 session["attached_images"] = image_paths + list(session.get("attached_images", []))
             return None
-        envelope = _enqueue_prompt(session, text, transport, image_paths=image_paths, turn_author=turn_author, source_event_id=source_event_id, observe_input=observe_input)
+        envelope = _enqueue_prompt(session, text, transport, image_paths=image_paths, turn_author=turn_author, source_event_id=source_event_id, observe_input=observe_input,
+                                   display_metadata=display_metadata)
         # Durable AT ACCEPT (not when the turn runs): a cold resume sees the queued message and a
         # backend restart cannot lose it. Lives on the envelope, never the shared session slot.
         if envelope is not None:

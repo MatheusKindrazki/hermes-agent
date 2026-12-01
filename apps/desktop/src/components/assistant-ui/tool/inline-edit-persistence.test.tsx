@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { parseAnsi } from '@/lib/ansi'
 import { type ChatMessage, type GatewayEventPayload, toChatMessages, upsertToolPart } from '@/lib/chat-messages'
 import { toRuntimeMessage } from '@/lib/chat-runtime'
+import { $interfaceMode } from '@/store/interface-mode'
 import { $toolDisclosureStates, setHideCodeDiffs, setToolViewMode } from '@/store/tool-view'
 import type { SessionMessage } from '@/types/hermes'
 
@@ -91,6 +92,10 @@ const receipts: Record<string, Receipt> = process.env.INLINE_EDIT_RECEIPTS
   : fixtures
 
 beforeEach(() => {
+  // The contract under test is the edit card surviving cold hydration with its diff. Advanced
+  // mode draws that card in place; Simple mode folds a settled routine write into the activity
+  // disclosure (compact-activity.tsx), which is a layout policy, not a persistence question.
+  $interfaceMode.set('advanced')
   $toolDisclosureStates.set({})
   setHideCodeDiffs(false)
   setToolViewMode('product')
