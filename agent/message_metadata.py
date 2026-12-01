@@ -88,6 +88,19 @@ def withheld_prompt_text(message: Any) -> Optional[str]:
     return text if isinstance(text, str) else None
 
 
+# A client's human reading of a user row whose ``content`` is machine-shaped (an interactive card's action
+# envelope), kept inside ``display_metadata``. Transcript views show it instead of ``content``; the model and
+# every other reader of ``content`` are untouched (tui_gateway/methods_prompt.py::prompt.submit).
+DISPLAY_TEXT = "display_text"
+
+
+def display_label(message: Any) -> Optional[str]:
+    """The client label a transcript view shows for a user row, else None."""
+    metadata = message.get("display_metadata") if isinstance(message, Mapping) else None
+    text = metadata.get(DISPLAY_TEXT) if isinstance(metadata, Mapping) else None
+    return text if isinstance(text, str) and text.strip() else None
+
+
 def typed_prompt_content(content: Any, message: Any) -> Any:
     """*content* (a rewind's live view of *message*) with the withheld placeholder swapped back for what
     the user typed: ``/retry`` re-submits the real ask so the hook decides again, and ``/undo`` restores it

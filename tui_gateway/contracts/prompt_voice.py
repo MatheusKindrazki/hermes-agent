@@ -40,6 +40,10 @@ class PromptSubmitParams(SessionParams):
     voice_turn: bool | None = None  # a spoken voice-conversation turn: runs on auxiliary.voice_chat
     # Desktop-generated large-paste preview (first ~1000 chars); TITLE input only, never the model turn.
     title_preview: str | None = None
+    # The client's human reading of a machine-shaped ``text`` (an interactive card's action envelope):
+    # persisted on the user row and shown by every transcript view in place of ``text``; the model still
+    # receives ``text``. Stripped, blank ignored, capped at 240 chars.
+    display_text: str | None = None
     truncate_before_user_ordinal: int | None = None
     truncate_before_row_id: int | None = None
     truncate_before_message_id: str | None = None
