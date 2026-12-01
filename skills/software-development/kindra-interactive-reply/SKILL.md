@@ -3,8 +3,7 @@ name: kindra-interactive-reply
 description: Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0.
 ---
 
-When the receiving client supports Kindra interactive replies, send one complete
-Markdown fence named `a2ui` as the whole assistant text part. Use ordinary text
+When the receiving client supports Kindra interactive replies, write the answer naturally and insert an `a2ui` Markdown fence wherever a reader can act. A reply may include several independent surfaces with prose before, between or after them. Use ordinary text
 on other clients. Populate the data model with the actual task title and state.
 Use distinct surface IDs for independent tasks. This desktop format accepts
 one createSurface envelope, at most 80 components and 32768 characters.

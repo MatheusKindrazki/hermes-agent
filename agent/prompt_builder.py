@@ -686,6 +686,12 @@ PLATFORM_HINTS = {
         # Every claim verified against the shipping renderer (inline-preview-directive.tsx). Widget text is
         # recipe-first: HOW (an inline widget IS a ::preview'd HTML file) and WHY (the frame injects the theme
         # prelude first; width adopts the first measured span). setup_mcp is taught by its own tool schema.
+        "In Kindra Desktop you can compose any answer from prose and interactive A2UI 1.0 surfaces. "
+        "Choose the presentation for the task: compare options side by side, offer decisions as buttons, "
+        "or collect a revision in a text field. Use short prose for a direct answer. For an interaction, "
+        "consult the kindra-interactive-reply skill for the supported catalog, bindings and event example. "
+        "Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
+        "When the user submits an action, use its context and surfaceId to continue their task. "
         "You are chatting inside the Hermes desktop app, a graphical chat surface. Markdown renders with full GitHub "
         "flavor (tables, syntax-highlighted code, math via $...$, task lists, callouts). Deliver files by writing "
         "MEDIA:/absolute/path/to/file — any file type: images/audio/video render inline, everything else becomes a "

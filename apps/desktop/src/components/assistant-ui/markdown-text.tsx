@@ -13,6 +13,8 @@ import {
   Children,
   type ComponentProps,
   isValidElement,
+  lazy,
+  Suspense,
   memo,
   type ReactNode,
   useEffect,
@@ -59,6 +61,7 @@ import { useForcedTextDirection } from '@/store/text-direction'
 import { ArtifactCard } from './artifact-card'
 import { SessionRefLink } from './directive-text'
 import { detectEmbed, extractAlert, MarkdownAlert, RichCodeBlock, UrlEmbed } from './embeds'
+import { RichBoundary } from './embeds/rich-boundary'
 import { ResizableMarkdownTable, ResizableMarkdownTh } from './markdown-table'
 import { ToolMediaSlot } from './tool-media-slot'
 import { paragraphPlainText, TranscriptDirectiveLeaf, useResolvedParagraph } from './transcript-directive'
@@ -511,7 +514,10 @@ function MarkdownImageContent({
   )
 }
 
+const A2uiReply = lazy(() => import('./thread/a2ui-reply'))
+
 interface MarkdownTextSurfaceProps {
+  interactiveReply?: boolean
   containerClassName?: string
   containerProps?: ComponentProps<'div'>
   defer?: boolean
@@ -664,6 +670,7 @@ function holdsMediaLink(children: ReactNode): boolean {
 }
 
 function MarkdownTextSurface({
+  interactiveReply = false,
   containerClassName,
   containerProps,
   decorateText,
@@ -790,6 +797,16 @@ function MarkdownTextSurface({
         // right rail; every other language falls back to the Shiki-highlighted
         // code block.
         SyntaxHighlighter: (props: SyntaxHighlighterProps) => {
+          if (interactiveReply && !previewOnly && !scratchpad && !isStreaming && props.language === 'a2ui') {
+            const fallback = <SyntaxHighlighter {...props} />
+            return (
+              <RichBoundary fallback={fallback} resetKey={props.code}>
+                <Suspense fallback={fallback}>
+                  <A2uiReply text={'```a2ui\n' + props.code + '\n```'} />
+                </Suspense>
+              </RichBoundary>
+            )
+          }
           const artifact =
             disableArtifacts || previewOnly || scratchpad ? null : detectArtifact(props.language, props.code)
 
@@ -812,7 +829,7 @@ function MarkdownTextSurface({
           )
         }
       }) as StreamdownTextComponents,
-    [boxDir, decorateText, disableArtifacts, isStreaming, previewOnly, scratchpad]
+    [boxDir, decorateText, disableArtifacts, interactiveReply, isStreaming, previewOnly, scratchpad]
   )
 
   if (text.length > MAX_MARKDOWN_CHARS) {
@@ -913,10 +930,10 @@ export function MarkdownTextContent({ isRunning, text, ...surfaceProps }: Markdo
   )
 }
 
-const MarkdownTextImpl = () => {
+const MarkdownTextImpl = ({ interactiveReply = false }: Pick<MarkdownTextSurfaceProps, 'interactiveReply'>) => {
   const textDirection = useForcedTextDirection()
 
-  return <MarkdownTextSurface defer textDirection={textDirection} />
+  return <MarkdownTextSurface defer interactiveReply={interactiveReply} textDirection={textDirection} />
 }
 
 export const MarkdownText = memo(MarkdownTextImpl)
