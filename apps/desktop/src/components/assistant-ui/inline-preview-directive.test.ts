@@ -35,7 +35,7 @@ describe('withInlineChrome', () => {
     const doc = '<html><head><style>body{color:red}</style></head><body><h1>hi</h1></body></html>'
     const framed = withInlineChrome(doc, 'tok', prelude)
 
-    expect(framed.startsWith(prelude)).toBe(true)
+    expect(framed.startsWith(`<meta http-equiv="Content-Security-Policy" content="form-action 'none'">`)).toBe(true)
     expect(framed.indexOf(prelude)).toBeLessThan(framed.indexOf('color:red'))
   })
 

@@ -12,7 +12,7 @@ import { localPreviewTarget } from '@/lib/local-preview'
 /**
  * `::preview{file="…"}` — a workspace HTML file rendered LIVE inside the
  * assistant message. A sandboxed iframe with an opaque origin
- * (`sandbox="allow-scripts"`, deliberately no `allow-same-origin`): scripts
+ * (`sandbox="allow-scripts allow-forms"`, deliberately no `allow-same-origin`): scripts
  * run and the widget is fully interactive, but the document cannot reach the
  * app, its cookies, storage, or the bridge. The doc arrives via `srcdoc`
  * from a bridge file read, so single-file HTML (what agents generate) is
@@ -295,7 +295,7 @@ export function withInlineChrome(doc: string, token: string, prelude: string): s
   const bodyClose = /<\/body\s*>/i.exec(doc)
   const framed = bodyClose ? doc.slice(0, bodyClose.index) + script + doc.slice(bodyClose.index) : doc + script
 
-  return prelude + framed
+  return `<meta http-equiv="Content-Security-Policy" content="form-action 'none'">` + prelude + framed
 }
 
 export interface FrameSizeReport {
@@ -528,7 +528,7 @@ function InlineHtmlFrame({
           <PreviewDocumentFrame
             className="absolute inset-0 size-full border-0 bg-transparent"
             loading="lazy"
-            sandbox="allow-scripts"
+            sandbox="allow-scripts allow-forms"
             srcDoc={framedDoc}
             style={{ colorScheme }}
             title={file}

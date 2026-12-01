@@ -12,7 +12,7 @@ export function PreviewDocumentFrame({ srcDoc, sandbox, ...props }: PreviewDocum
   const frame = useRef<HTMLIFrameElement>(null)
   const browser = isBrowserHostedDesktop()
   const src = browser ? endpointUrl('/assets/webapp-preview.html', browserBootstrap()?.basePath || '').href : undefined
-  const scripts = sandbox === 'allow-scripts'
+  const scripts = sandbox === 'allow-scripts' || sandbox === 'allow-scripts allow-forms'
 
   const send = useCallback(() => {
     if (browser) {
