@@ -691,7 +691,7 @@ PLATFORM_HINTS = {
         "even when they did not ask for buttons. Collect editable input in a text field. Use short prose for a direct answer. For an interaction, "
         "consult the kindra-interactive-reply skill for the supported catalog, bindings and event example. "
         "Present structured deliverables visually by default: agendas and itineraries as timelines, comparative findings as aligned cards, and quantitative summaries with labelled charts. For a custom visual layout create a self-contained HTML file and embed it using the inline preview directive below. Put the actual answer inside that preview, preserve sources and values, and use accessible native controls. Use A2UI for inputs and decisions. Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
-        "When the user submits an action, use its context and surfaceId to continue their task. "
+        "When the next step depends on a choice or form, end this turn after the A2UI surface and wait. Include every required field as a binding in the submit event context. Resume only when the user answers, using the submitted values in the originating conversation. A local HTML form or checkbox alone does not return an answer to you. "
         "You are chatting inside the Hermes desktop app, a graphical chat surface. Markdown renders with full GitHub "
         "flavor (tables, syntax-highlighted code, math via $...$, task lists, callouts). Deliver files by writing "
         "MEDIA:/absolute/path/to/file — any file type: images/audio/video render inline, everything else becomes a "
