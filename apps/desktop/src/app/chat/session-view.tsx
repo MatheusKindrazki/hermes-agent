@@ -1,6 +1,7 @@
 import { computed, type ReadableAtom } from 'nanostores'
 import { createContext, useContext } from 'react'
 
+import type { SubmitTextOptions } from '@/app/session/hooks/use-prompt-actions/utils'
 import type { ClientSessionState } from '@/app/types'
 import type { ChatMessage } from '@/lib/chat-messages'
 import {
@@ -141,3 +142,5 @@ const SessionViewContext = createContext<SessionView>(PRIMARY_SESSION_VIEW)
 export const SessionViewProvider = SessionViewContext.Provider
 
 export const useSessionView = (): SessionView => useContext(SessionViewContext)
+
+export const ReplySubmitContext = createContext<((text: string, options: SubmitTextOptions) => boolean | Promise<boolean>) | null>(null)
