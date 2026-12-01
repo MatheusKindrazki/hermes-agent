@@ -1,0 +1,19 @@
+.kindra-agenda {
+  --agenda-accent: light-dark(#206859, #86d7bd);
+  width: min(100%, 47rem);
+  padding: clamp(1rem, 3vw, 1.65rem);
+  margin-block: .5rem;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 1rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--agenda-accent) 9%, var(--card)), var(--card) 70%);
+}
+.kindra-agenda h3 { font-size: 1.25em; font-weight: 650; line-height: 1.25; }
+.kindra-agenda p { margin-top: .5em; color: var(--muted-foreground); }
+.kindra-agenda-track { display: flex; gap: 3px; margin-block: 1.25rem; height: .55rem; border-radius: 1rem; overflow: hidden; }
+.kindra-agenda-track span { flex-basis: 0; background: var(--agenda-accent); }
+.kindra-agenda-track span:nth-child(3n+2) { background: light-dark(#617bb4, #8da9db); }
+.kindra-agenda-track span:nth-child(3n) { background: light-dark(#986332, #deb384); }
+.kindra-agenda details { padding-block: .8rem; border-top: 1px solid color-mix(in srgb, currentColor 13%, transparent); }
+.kindra-agenda summary { cursor: pointer; }
+.kindra-agenda summary:focus-visible { outline: 2px solid var(--agenda-accent); outline-offset: 3px; }
+.kindra-agenda time { font-variant-numeric: tabular-nums; font-size: .85em; color: var(--agenda-accent); margin-inline: .3rem .8rem; white-space: nowrap; }

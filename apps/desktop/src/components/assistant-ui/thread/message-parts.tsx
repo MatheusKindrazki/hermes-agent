@@ -40,6 +40,8 @@ import { $reasoningCollapsedByDefault, $showReasoning } from '@/store/reasoning-
 import { useForcedTextDirection } from '@/store/text-direction'
 import { $showToolActivity } from '@/store/tool-activity'
 
+import { AgendaPanel, parseTimedAgenda } from './agenda-panel'
+
 type TimelineToolCallProps = ToolCallMessagePartProps & { completedAt?: number; timestamp?: number }
 
 // A call sealed without a result (turn stopped, completion event lost) is
@@ -200,7 +202,8 @@ const PREVIEW_RELOCK_THRESHOLD_PX = 24
 type TimelineTextPartProps = TextMessagePartProps & { completedAt?: number; timestamp?: number }
 
 const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestamp }) => {
-  const { text } = useMessagePartText()
+  const { text, status } = useMessagePartText()
+  const agenda = status.type === 'complete' ? parseTimedAgenda(text) : null
 
   // assistant-ui adds an empty continuation after a tool starts. It is not
   // prose yet and must not create paragraph spacing above pending approvals.
@@ -211,7 +214,7 @@ const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestam
   return (
     <>
       <TimelineTimestamp className="mb-0.5 block" completedAt={completedAt} timestamp={timestamp} />
-      <InteractiveMarkdownText />
+      {agenda ? <AgendaPanel agenda={agenda} /> : <InteractiveMarkdownText />}
     </>
   )
 }

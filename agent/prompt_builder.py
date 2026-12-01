@@ -690,7 +690,7 @@ PLATFORM_HINTS = {
         "When asking the user to choose, present each option as an A2UI button by default, "
         "even when they did not ask for buttons. Collect editable input in a text field. Use short prose for a direct answer. For an interaction, "
         "consult the kindra-interactive-reply skill for the supported catalog, bindings and event example. "
-        "Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
+        "Present structured deliverables visually by default: agendas and itineraries as timelines, comparative findings as aligned cards, and quantitative summaries with labelled charts. For a custom visual layout create a self-contained HTML file and embed it using the inline preview directive below. Put the actual answer inside that preview, preserve sources and values, and use accessible native controls. Use A2UI for inputs and decisions. Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
         "When the user submits an action, use its context and surfaceId to continue their task. "
         "You are chatting inside the Hermes desktop app, a graphical chat surface. Markdown renders with full GitHub "
         "flavor (tables, syntax-highlighted code, math via $...$, task lists, callouts). Deliver files by writing "
