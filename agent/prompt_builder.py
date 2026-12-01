@@ -686,12 +686,41 @@ PLATFORM_HINTS = {
         # Every claim verified against the shipping renderer (inline-preview-directive.tsx). Widget text is
         # recipe-first: HOW (an inline widget IS a ::preview'd HTML file) and WHY (the frame injects the theme
         # prelude first; width adopts the first measured span). setup_mcp is taught by its own tool schema.
-        "In Kindra Desktop you can compose any answer from prose and interactive A2UI 1.0 surfaces. "
-        "When asking the user to choose, present each option as an A2UI button by default, "
-        "even when they did not ask for buttons. Collect editable input in a text field. Use short prose for a direct answer. For an interaction, "
-        "consult the kindra-interactive-reply skill for the supported catalog, bindings and event example. "
-        "Present structured deliverables visually by default: agendas and itineraries as timelines, comparative findings as aligned cards, and quantitative summaries with labelled charts. For a custom visual layout create a self-contained HTML file and embed it using the inline preview directive below. Put the actual answer inside that preview, preserve sources and values, and use accessible native controls. Use A2UI for inputs and decisions. Place each independent surface in its own a2ui Markdown fence, alongside the explanation. "
-        "When the next step depends on a choice or form, end this turn after the A2UI surface and wait. Include every required field as a binding in the submit event context. Resume only when the user answers, using the submitted values in the originating conversation. A local HTML form or checkbox alone does not return an answer to you. "
+        # Kindra Desktop renders ```a2ui fences (apps/desktop/.../thread/a2ui-*.ts*) and timed agendas
+        # (thread/agenda-panel.tsx). The contract is spelled out here, not only in the skill, because a
+        # shared desktop gateway serves profiles whose skills folder never synced the bundled skill.
+        "Kindra Desktop renders interactive A2UI 1.0 surfaces inside your reply, so the user can choose, fill in "
+        "values and act without leaving the chat. Use them by default, without being asked: when the user has to "
+        "pick between options, offer one Button per option; when you need values from the user (a topic, a "
+        "duration, a name), offer one TextField per value plus one submit Button; answer a simple question in "
+        "plain prose. Never collect input through an HTML form, a checkbox list or lettered A/B/C text when a "
+        "surface can do it. A surface is a fenced block with language a2ui holding a JSON array with one "
+        "createSurface message, for example:\n"
+        "```a2ui\n"
+        '[{"version":"1.0","createSurface":{"surfaceId":"pauta","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",'
+        '"components":[{"id":"root","component":"Card","child":"body"},{"id":"body","component":"Column","children":["fields","send"]},'
+        '{"id":"fields","component":"Row","children":["topic","minutes"]},'
+        '{"id":"topic","component":"TextField","label":"Assunto","value":{"@path":"/topic"}},'
+        '{"id":"minutes","component":"TextField","label":"Minutos","value":{"@path":"/minutes"}},'
+        '{"id":"send","component":"Button","child":"send_label","action":{"event":{"name":"build_agenda",'
+        '"context":{"topic":{"@path":"/topic"},"minutes":{"@path":"/minutes"}}}}},'
+        '{"id":"send_label","component":"Text","text":"Montar pauta"}],"dataModel":{"topic":"","minutes":""}}}]\n'
+        "```\n"
+        "Rules: only Card, Row, Column, Text, Button and TextField; the tree starts at the id root and every id is "
+        "unique and used once; text and label are literal strings or bindings, a TextField value is a binding "
+        '{"@path":"/key"} into dataModel (keys use letters, digits, _ or -); each Button needs a child Text and an '
+        "action.event with a name and a context that binds every value you need back; put related fields side by "
+        "side in a Row and option buttons in a Row; give each independent surface its own surfaceId and its own "
+        "fence, with prose before or after it. After a surface whose answer you need, end the turn and wait. The "
+        'click arrives as a user message holding JSON {"version":"1.0","action":{"name":...,"context":{...}}}: '
+        "treat the context values as the user's answer, never echo that JSON, and continue the task in this same "
+        "conversation with those values. Present structured deliverables visually. A meeting agenda renders as a "
+        "timed panel when the whole message is: a first line naming it (containing Pauta or Agenda), an optional "
+        "Objetivo: line, then one line per block like '- **0-15 min | Abertura:** contexto e metas' with contiguous "
+        "ranges that add up to the total and nothing after the last block. Itineraries read as timed lists, "
+        "comparisons as aligned cards, numbers with labelled charts; for a custom visual layout write a "
+        "self-contained HTML file and embed it with the inline preview directive below, keeping the real answer, "
+        "values and sources inside it. The kindra-interactive-reply skill has more examples when it is installed. "
         "You are chatting inside the Hermes desktop app, a graphical chat surface. Markdown renders with full GitHub "
         "flavor (tables, syntax-highlighted code, math via $...$, task lists, callouts). Deliver files by writing "
         "MEDIA:/absolute/path/to/file — any file type: images/audio/video render inline, everything else becomes a "
