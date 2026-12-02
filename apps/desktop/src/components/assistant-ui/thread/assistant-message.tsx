@@ -94,6 +94,7 @@ import { requestSendDiagnostics } from '@/store/send-diagnostics'
 import { $connection, $currentModel, setModelPickerOpen } from '@/store/session'
 import { sessionTileDelegate } from '@/store/session-states'
 import { notifyThreadEditOpen } from '@/store/thread-scroll'
+import { $changedFilesCardVisible } from '@/store/tool-view'
 import { $voicePlayback } from '@/store/voice-playback'
 
 import A2uiReply from './a2ui-reply'
@@ -523,13 +524,15 @@ const AssistantPreviewEmbeds: FC = () => {
  * retires it — the working tree it describes is already history by then.
  */
 const SettledChangedFiles: FC = () => {
+  const visible = useStore($changedFilesCardVisible)
+
   const settledParts = useAuiState(s => {
     const isLastMessage = s.thread.messages[s.thread.messages.length - 1]?.id === s.message.id
 
     return s.message.status?.type === 'running' || !isLastMessage ? EMPTY_PARTS : s.message.parts
   })
 
-  return <ChangedFilesCard parts={settledParts} />
+  return visible ? <ChangedFilesCard parts={settledParts} /> : null
 }
 
 /**

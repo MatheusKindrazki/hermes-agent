@@ -23,6 +23,11 @@ const $hideCodeDiffsPref = atom(storedBoolean(HIDE_CODE_DIFFS_STORAGE_KEY, false
 
 export const $toolViewMode = modeBound('toolViewMode', $toolViewModePref, mode => $toolViewModePref.set(mode))
 export const $hideCodeDiffs = modeBound('hideCodeDiffs', $hideCodeDiffsPref, hidden => $hideCodeDiffsPref.set(hidden))
+// Advanced mode always shows the card; Simple mode folds it away (see SIMPLE_POLICY).
+const $changedFilesCardPref = atom(true)
+export const $changedFilesCardVisible = modeBound('changedFilesCardVisible', $changedFilesCardPref, visible =>
+  $changedFilesCardPref.set(visible)
+)
 export const $toolDisclosureStates = atom<ToolDisclosureStates>(loadToolDisclosureStates())
 const disclosureOpenCache = new Map<string, ReadableAtom<boolean | undefined>>()
 const anyDisclosureOpenCache = new Map<string, ReadableAtom<boolean>>()
