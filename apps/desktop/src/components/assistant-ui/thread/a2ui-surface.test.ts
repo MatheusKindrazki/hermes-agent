@@ -56,16 +56,50 @@ describe('renderSurface tolerance', () => {
     expect(edits).toEqual([['topic', 'Retro']])
   })
 
-  it('still refuses an object that is not a binding', () => {
+  it('reads nested paths, the spec binding forms and literals, so one odd value never drops the surface', () => {
+    const submit = vi.fn()
+
+    const el = renderSurface(
+      surface(
+        [
+          { id: 'root', component: 'Column', children: ['title', 'who', 'act'] },
+          { id: 'title', component: 'Text', text: { '@path': '/refund/title' } },
+          { id: 'who', component: 'Text', text: { literalString: 'Financeiro' } },
+          {
+            id: 'act',
+            component: 'Button',
+            child: 'act-label',
+            action: {
+              event: {
+                name: 'open',
+                context: { id: { path: '/refund/id' }, n: { literalNumber: 2 }, flag: { literalBoolean: false }, odd: { nested: 1 }, missing: { '@path': '/nope' } }
+              }
+            }
+          },
+          { id: 'act-label', component: 'Text', text: 'Abrir' }
+        ],
+        { refund: { id: 'r-1', title: 'AWS · Faturas' } } as unknown as Record<string, string>
+      ),
+      submit
+    )
+
+    expect([...el.querySelectorAll('span')].map(s => s.textContent)).toEqual(['AWS · Faturas', 'Financeiro', 'Abrir'])
+    el.querySelector('button')!.click()
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ context: { id: 'r-1', n: '2', flag: 'false', odd: '', missing: '' } }),
+      'Abrir'
+    )
+  })
+
+  it('still refuses a component outside the catalog', () => {
     expect(() =>
       renderSurface(
         surface([
-          { id: 'root', component: 'Column', children: ['b'] },
-          { id: 'b', component: 'Button', child: 'l', action: { event: { name: 'x', context: { bad: { nested: 1 } } } } },
-          { id: 'l', component: 'Text', text: 'x' }
+          { id: 'root', component: 'Column', children: ['d'] },
+          { id: 'd', component: 'Divider' }
         ]),
         vi.fn()
       )
-    ).toThrow()
+    ).toThrow('Unsupported component')
   })
 })
