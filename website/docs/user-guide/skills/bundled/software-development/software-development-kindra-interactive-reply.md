@@ -1,14 +1,14 @@
 ---
-title: "Kindra Interactive Reply"
+title: "Kindra Interactive Reply — A2UI cards, forms and choices inside Kindra Desktop chat"
 sidebar_label: "Kindra Interactive Reply"
-description: "Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0"
+description: "A2UI cards, forms and choices inside Kindra Desktop chat"
 ---
 
 {/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
 
 # Kindra Interactive Reply
 
-Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0.
+A2UI cards, forms and choices inside Kindra Desktop chat.
 
 ## Skill metadata
 
@@ -16,6 +16,11 @@ Present a task, editable field or decision inside a Kindra Desktop conversation 
 |---|---|
 | Source | Bundled (installed by default) |
 | Path | `skills/software-development/kindra-interactive-reply` |
+| Version | `1.0.0` |
+| Author | Kindra |
+| License | MIT |
+| Platforms | linux, macos, windows |
+| Tags | `A2UI`, `Kindra`, `Desktop`, `Interactive`, `Forms`, `Cards` |
 
 ## Reference: full SKILL.md
 

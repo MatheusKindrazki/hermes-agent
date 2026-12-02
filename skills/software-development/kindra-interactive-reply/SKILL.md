@@ -1,6 +1,13 @@
 ---
 name: kindra-interactive-reply
-description: Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0.
+description: A2UI cards, forms and choices inside Kindra Desktop chat.
+version: 1.0.0
+author: Kindra
+license: MIT
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [A2UI, Kindra, Desktop, Interactive, Forms, Cards]
 ---
 
 When the receiving client supports Kindra interactive replies, write the answer naturally and insert an `a2ui` Markdown fence wherever a reader can act. A reply may include several independent surfaces with prose before, between or after them. Use ordinary text
