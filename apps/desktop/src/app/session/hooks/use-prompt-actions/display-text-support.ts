@@ -44,20 +44,24 @@ export function displayTextParams(displayText: string | undefined): Pick<PromptS
   return label ? { display_text: label } : {}
 }
 
-/** A gateway refusing an unknown params key BEFORE admission. Both dispatchers validate params
- *  against the declared contract before any handler runs: the legacy route answers 4000
- *  (tui_gateway/rpc_dispatch.py → contracts/registry.validate_params), the canonical owner 4001
- *  `invalid_params` with the offending keys in `data.fields` (gateway/session_controls.py). Matched
- *  on the code and that structured reason, never on message prose. */
+/** A gateway refusing `display_text` as an unknown params key BEFORE admission. Both dispatchers
+ *  validate params against the declared contract before any handler runs: the legacy route answers
+ *  4000 and names the offending key only in its message (`invalid params for prompt.submit:
+ *  display_text: Extra inputs are not permitted`, tui_gateway/contracts/registry.validate_params);
+ *  the canonical owner answers 4001 `invalid_params` with the keys in `data.fields`
+ *  (gateway/session_controls.py). The key has to be named: the same 4000 also refuses
+ *  `submission_id` on a backend that lacks it, and treating that as ours drops the label from every
+ *  later send of the session (measured 2026-12-01 against the Mac mini gateway). */
 export function isUnknownParamRefusal(error: unknown): boolean {
   if (!error || typeof error !== 'object' || !('code' in error)) {
     return false
   }
 
-  const { code, data } = error as { code?: unknown; data?: unknown }
+  const { code, data, message } = error as { code?: unknown; data?: unknown; message?: unknown }
+  const named = typeof message === 'string' && /\bdisplay_text\b/.test(message)
 
   if (code === 4000) {
-    return true
+    return named
   }
 
   const detail = data as { reason?: unknown; fields?: unknown } | undefined
@@ -65,7 +69,7 @@ export function isUnknownParamRefusal(error: unknown): boolean {
   return (
     code === 4001 &&
     detail?.reason === 'invalid_params' &&
-    (!Array.isArray(detail.fields) || detail.fields.includes('display_text'))
+    (Array.isArray(detail.fields) ? detail.fields.includes('display_text') : named)
   )
 }
 
