@@ -1,9 +1,8 @@
-import { MessagePrimitive, useAuiState } from '@assistant-ui/react'
+import { MessagePrimitive, type PartState, type ToolCallMessagePart, useAuiState } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
 import { useState } from 'react'
 
-import { useI18n } from '@/i18n'
-import { toolLabels } from '@/lib/connector-tools'
+import { type Translations, useI18n } from '@/i18n'
 import { isCardTool, isFileEditTool, isSilentTool } from '@/lib/tool-render-class'
 import { $interfaceMode } from '@/store/interface-mode'
 import { $reasoningCollapsedByDefault, $showReasoning } from '@/store/reasoning-disclosure'
@@ -25,6 +24,83 @@ function ActivityTime({ first, last }: { first: number; last: number }) {
 
 const standard = <MessagePrimitive.Parts components={MESSAGE_PARTS_COMPONENTS} />
 
+type ToolPart = Pick<ToolCallMessagePart, 'args' | 'isError' | 'result' | 'toolName'> & { status?: { type: string } }
+
+/** A call whose surface IS the point and has to stay where it happened: a card the person reads or
+ *  answers, a pending approval, the theme picker, a message handed to another agent. */
+function keepsItsPlace(part: ToolPart): boolean {
+  const name = part.toolName
+
+  return (
+    (isCardTool(name) && !isFileEditTool(name)) ||
+    part.status?.type === 'requires-action' ||
+    setThemeCall(name, part.args) !== null ||
+    (name === 'terminal' && typeof part.args.command === 'string' && deliveryTargetFromCommand(part.args.command) !== null)
+  )
+}
+
+/** Same reading as message-parts' `failedCallNeedsUser`: the gateway reports a failure inside
+ *  `result`, and a terminal run reports it by exit code. */
+function toolPartFailed(part: ToolPart): boolean {
+  const exitCode = parseMaybeObject(part.result).exit_code
+
+  return toolCallFailed(part) || (typeof exitCode === 'number' && exitCode !== 0)
+}
+
+/**
+ * One character per part — 'p' renders in place, 'a' folds into the activity disclosure, '-' is
+ * dropped, 'm' is a part this layout does not handle — then `|` and how many folded calls failed.
+ * A single string, so text deltas never re-render the disclosure.
+ */
+export function compactLayout(parts: readonly PartState[], reasoning: boolean, tools: boolean): string {
+  let failed = 0
+
+  const layout = parts.map(part => {
+    if (part.type === 'reasoning') {
+      return reasoning && part.text.trim() ? 'a' : '-'
+    }
+
+    if (part.type !== 'tool-call') {
+      return part.type === 'text' ? 'p' : 'm'
+    }
+
+    if (keepsItsPlace(part)) {
+      return 'p'
+    }
+
+    // WHY: Simple mode shows the deliverable (prose, a card, a preview). Everything that produced
+    // it — labelled tool_search/connector calls, file writes, commands, even the ones that failed —
+    // is one discreet line; a failure adds a count to that line instead of a red row in the reply.
+    const failure = toolPartFailed(part)
+
+    if (!failure && (!tools || isSilentTool(part.toolName))) {
+      return '-'
+    }
+
+    if (failure) {
+      failed += 1
+    }
+
+    return 'a'
+  })
+
+  return `${layout.join('')}|${failed}`
+}
+
+function activityLabel(copy: Translations['assistant']['thread'], pt: boolean, running: boolean, failed: number) {
+  if (running) {
+    return pt ? 'Pensando…' : copy.thinking
+  }
+
+  const base = pt ? 'Atividade' : copy.thought
+
+  if (failed === 0) {
+    return base
+  }
+
+  return `${base} · ${pt ? `${failed} ${failed === 1 ? 'erro' : 'erros'}` : copy.activityErrors(failed)}`
+}
+
 function CompactParts() {
   const reasoning = useStore($showReasoning)
   const tools = useStore($showToolActivity)
@@ -33,38 +109,7 @@ function CompactParts() {
   const running = useAuiState(s => s.message.status?.type === 'running')
 
   // Return a primitive so text deltas do not re-render the disclosure.
-  const layout = useAuiState(s =>
-    s.message.parts
-      .map(part => {
-        if (part.type === 'reasoning') {
-          return reasoning && part.text.trim() ? 'a' : '-'
-        }
-
-        if (part.type !== 'tool-call') {
-          return part.type === 'text' ? 'p' : 'm'
-        }
-
-        const name = part.toolName
-        const exitCode = parseMaybeObject(part.result).exit_code
-
-        // Simple mode shows the deliverable (prose, a surface, a preview); a routine file write is
-        // scaffolding here and folds into the activity. Its failures and exit codes still stay put below.
-        if (
-          (isCardTool(name) && !isFileEditTool(name)) ||
-          part.status?.type === 'requires-action' ||
-          toolCallFailed(part) ||
-          (typeof exitCode === 'number' && exitCode !== 0) ||
-          setThemeCall(name, part.args) ||
-          toolLabels(part.args).length ||
-          (name === 'terminal' && typeof part.args.command === 'string' && deliveryTargetFromCommand(part.args.command))
-        ) {
-          return 'p'
-        }
-
-        return tools && !isSilentTool(name) ? 'a' : '-'
-      })
-      .join('')
-  )
+  const [layout, failed] = useAuiState(s => compactLayout(s.message.parts, reasoning, tools)).split('|')
 
   if (!layout.includes('a') || layout.includes('m')) {
     return standard
@@ -76,15 +121,7 @@ function CompactParts() {
     <MessagePrimitive.PartByIndex components={MESSAGE_PARTS_COMPONENTS} index={index} key={index} />
   )
 
-  const pt = locale.startsWith('pt')
-
-  const label = running
-    ? pt
-      ? 'Pensando…'
-      : t.assistant.thread.thinking
-    : pt
-      ? 'Atividade'
-      : t.assistant.thread.thought
+  const label = activityLabel(t.assistant.thread, locale.startsWith('pt'), running, Number(failed))
 
   return Array.from(layout, (kind, index) => {
     if (kind === 'p') {

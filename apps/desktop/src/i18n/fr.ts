@@ -4903,6 +4903,7 @@ export const frOverrides = {
       thought: 'A réfléchi',
       thoughtBriefly: 'A réfléchi brièvement',
       thoughtFor: duration => `A réfléchi pendant ${duration}`,
+      activityErrors: count => (count === 1 ? '1 erreur' : `${count} erreurs`),
       turnDuration: duration => `Ce tour a duré ${duration}`,
       today: time => `Aujourd'hui, ${time}`,
       yesterday: time => `Hier, ${time}`,

@@ -3927,6 +3927,8 @@ export interface Translations extends NoticeTranslations {
       thought: string
       thoughtBriefly: string
       thoughtFor: (duration: string) => string
+      /** Suffix on Simple mode's folded activity line when some of the folded calls failed. */
+      activityErrors: (count: number) => string
       turnDuration: (duration: string) => string
       today: (time: string) => string
       yesterday: (time: string) => string

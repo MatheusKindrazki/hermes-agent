@@ -438,15 +438,166 @@ describe('a file write in simple mode', () => {
     await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(2))
   })
 
-  it('keeps a failed write in place while the rest of the run still collapses', async () => {
+  it('folds a failed write too and counts it on the disclosure label', async () => {
     $interfaceMode.set('simple')
     const { container } = render(<GroupHarness message={writeAmongActivityMessage('failed')} />)
 
     await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+    expect(disclosure(container)!.textContent).toMatch(/^Thought · 1 error/)
+    fireEvent.click(disclosure(container)!)
+    await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(2))
+    expect(container.querySelector('[data-slot="compact-activity"] [data-tool-row]')).not.toBeNull()
+  })
+})
+
+// What the gateway's tool_search bridge produces for "how is my agenda today": a labelled search
+// for tools, a labelled connector call (that may fail) and the reply. In simple mode both calls are
+// how the answer was produced, not the answer; a failure surfaces as a count on the activity line.
+function labelledActivityMessage(connector: 'failed' | 'ok'): ThreadMessage {
+  const searchArgs = {
+    query: 'calendar',
+    hermes_tool_labels: [
+      { app: 'Hermes', text: 'Searching tools', kind: 'tool', name: 'tool_search', action: 'search', emoji: '' }
+    ]
+  }
+
+  const callArgs = {
+    calls: [{ name: 'search_calendar_events', arguments: { query: 'today' } }],
+    hermes_tool_labels: [
+      {
+        app: 'Wispr Flow Mcp',
+        text: 'search calendar events',
+        kind: 'mcp',
+        name: 'search_calendar_events',
+        action: 'search',
+        emoji: ''
+      }
+    ]
+  }
+
+  return {
+    id: `assistant-labelled-${connector}`,
+    role: 'assistant',
+    content: [
+      {
+        type: 'tool-call',
+        toolCallId: 'search-l',
+        toolName: 'tool_search',
+        args: searchArgs,
+        argsText: JSON.stringify(searchArgs),
+        result: { tools: [] }
+      },
+      {
+        type: 'tool-call',
+        toolCallId: 'call-l',
+        toolName: 'tool_call',
+        args: callArgs,
+        argsText: JSON.stringify(callArgs),
+        result: connector === 'ok' ? { results: [{ events: [] }] } : { error: 'MCP server unreachable' }
+      },
+      { type: 'text', text: 'Sua agenda está livre hoje.' }
+    ],
+    status: { type: 'complete', reason: 'stop' },
+    createdAt,
+    metadata: {
+      unstable_state: null,
+      unstable_annotations: [],
+      unstable_data: [],
+      steps: [],
+      custom: {}
+    }
+  } as unknown as ThreadMessage
+}
+
+// A question the person already answered and a command still waiting on them, around a routine
+// read. Both surfaces are the point of the turn: they stay in place while the read folds.
+function cardsAmongActivityMessage(): ThreadMessage {
+  const questions = [{ question: 'Which deployment target?', choices: ['staging', 'production'] }]
+
+  return {
+    id: 'assistant-cards',
+    role: 'assistant',
+    content: [
+      {
+        type: 'tool-call',
+        toolCallId: 'read-c',
+        toolName: 'read_file',
+        args: { path: '/repo/deploy.md' },
+        argsText: JSON.stringify({ path: '/repo/deploy.md' }),
+        result: { content: '# Deploy' }
+      },
+      {
+        type: 'tool-call',
+        toolCallId: 'clarify-c',
+        toolName: 'clarify',
+        args: { questions },
+        argsText: JSON.stringify({ questions }),
+        result: { responses: [{ question: 'Which deployment target?', user_response: 'staging' }] }
+      },
+      {
+        type: 'tool-call',
+        toolCallId: 'term-c',
+        toolName: 'terminal',
+        args: { command: 'deploy --target staging' },
+        argsText: JSON.stringify({ command: 'deploy --target staging' })
+      }
+    ],
+    status: { type: 'requires-action', reason: 'tool-calls' },
+    createdAt,
+    metadata: {
+      unstable_state: null,
+      unstable_annotations: [],
+      unstable_data: [],
+      steps: [],
+      custom: {}
+    }
+  } as unknown as ThreadMessage
+}
+
+describe('routine activity in simple mode', () => {
+  const disclosure = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>('[data-slot="compact-activity"] button[aria-expanded]')
+
+  it('folds gateway-labelled bridge calls into the disclosure instead of rows above the reply', async () => {
+    $interfaceMode.set('simple')
+    const { container } = render(<GroupHarness message={labelledActivityMessage('ok')} />)
+
+    await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    expect(screen.queryByText('Searching tools')).toBeNull()
+    expect(screen.queryByText('search calendar events')).toBeNull()
+    expect(disclosure(container)!.textContent).toMatch(/^Thought/)
+    expect(disclosure(container)!.textContent).not.toContain('error')
+    fireEvent.click(disclosure(container)!)
+    const search = await screen.findByText('Searching tools')
+    expect(search.closest('[data-slot="compact-activity"]')).not.toBeNull()
+    expect(screen.getByText('search calendar events').closest('[data-slot="compact-activity"]')).not.toBeNull()
+  })
+
+  it('folds a failed connector call and says so on the disclosure label', async () => {
+    $interfaceMode.set('simple')
+    const { container } = render(<GroupHarness message={labelledActivityMessage('failed')} />)
+
+    await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+    expect(disclosure(container)!.textContent).toMatch(/^Thought · 1 error/)
+    fireEvent.click(disclosure(container)!)
+    await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(1))
+    expect(container.querySelector('[data-tool-row]')!.textContent).toMatch(/search calendar events/i)
+  })
+
+  it('keeps a clarify card and a call awaiting the person in place while the read folds', async () => {
+    $interfaceMode.set('simple')
+    const { container } = render(<GroupHarness message={cardsAmongActivityMessage()} />)
+
+    await waitFor(() => expect(disclosure(container)).not.toBeNull())
+    const card = container.querySelector('[data-clarify-settled]')
+    expect(card).not.toBeNull()
+    expect(card!.closest('[data-slot="compact-activity"]')).toBeNull()
+    expect(card!.textContent).toContain('Which deployment target?')
     const rows = container.querySelectorAll('[data-tool-row]')
     expect(rows).toHaveLength(1)
     expect(rows[0].closest('[data-slot="compact-activity"]')).toBeNull()
-    expect(rows[0].textContent).toContain('preview.html')
   })
 })
 
