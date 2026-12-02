@@ -86,6 +86,7 @@ export interface ModeContext {
 }
 
 export interface ModePolicy {
+  changedFilesCardVisible: boolean
   fileBrowserOpen: boolean
   hideCodeDiffs: boolean
   profileRailVisible: boolean
@@ -104,9 +105,12 @@ type PolicyEntry<K extends ModePolicyKey> = ((context: ModeContext) => ModePolic
 type PolicyTable = { readonly [K in ModePolicyKey]?: PolicyEntry<K> }
 
 const SIMPLE_POLICY: PolicyTable = {
+  // The message is the deliverable; a scratch report or widget the agent wrote is not a change
+  // to review. The review pane (⌘G) still lists every file.
+  changedFilesCardVisible: false,
   // Hide-style panes rest closed; their keybinds and the agent still reveal them.
   fileBrowserOpen: false,
-  // Inline diffs are the review pane's job; the changed-files summary stays.
+  // Inline diffs are the review pane's job.
   hideCodeDiffs: true,
   // Without the statusbar, multi-gateway installs still need the rail even
   // when the active gateway has only one profile.
