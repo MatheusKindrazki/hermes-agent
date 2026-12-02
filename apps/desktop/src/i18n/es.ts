@@ -4877,6 +4877,7 @@ export const esOverrides = {
       thought: 'Pensamiento',
       thoughtBriefly: 'Pensó brevemente',
       thoughtFor: duration => `Pensó durante ${duration}`,
+      activityErrors: count => (count === 1 ? '1 error' : `${count} errores`),
       turnDuration: duration => `Este turno tomó ${duration}`,
       today: time => `Hoy, ${time}`,
       yesterday: time => `Ayer, ${time}`,

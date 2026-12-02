@@ -1,6 +1,6 @@
 import { type ThreadMessage } from '@assistant-ui/react'
 import type { GatewayEvent } from '@hermes/shared'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { renderMessageStream } from '@/app/session/hooks/use-message-stream/test-harness'
@@ -100,6 +100,16 @@ function completionHarness(payload: Record<string, unknown>) {
   )
 }
 
+// Kindra ships Simple mode: a failed call the tool-feed gate keeps is not a red row above the
+// reply but a counted error on the one activity line, with the row itself behind that line.
+async function expectFoldedFailure(container: HTMLElement) {
+  expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+  const toggle = container.querySelector<HTMLButtonElement>('[data-slot="compact-activity"] button[aria-expanded]')
+  expect(toggle?.textContent).toMatch(/^Thought · 1 error/)
+  fireEvent.click(toggle!)
+  await waitFor(() => expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(1))
+}
+
 beforeEach(() => {
   clearAllPrompts()
   $activeSessionId.set(SID)
@@ -127,7 +137,8 @@ describe('tool feed visibility policy', () => {
     expect(container.querySelector('[data-slot="aui_thinking-disclosure"]')).toBeNull()
     expect(container.querySelector('[data-tool-summary]')).toBeNull()
     expect(screen.getByRole('button', { name: /Run/ })).toBeTruthy()
-    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(1)
+    // The read and the search are gone for good; the failure is the only thing the line holds.
+    await expectFoldedFailure(container)
   })
 
   it('keeps the execution flow while reasoning stays hidden', async () => {
@@ -164,7 +175,7 @@ describe('tool feed visibility policy', () => {
 
   it('keeps a failed call whose error sits inside result, from a real tool.complete payload', async () => {
     // The gateway's tool.complete never sets a top-level error: a read_file
-    // failure rides inside result. The tool-feed gate must still show it.
+    // failure rides inside result. The tool-feed gate must still keep it.
     setShowReasoningFromConfig(false)
     setShowToolActivityFromConfig('off')
 
@@ -178,8 +189,7 @@ describe('tool feed visibility policy', () => {
     )
 
     expect(await screen.findByText('done')).toBeTruthy()
-    const rows = container.querySelectorAll('[data-tool-row]')
-    expect(rows).toHaveLength(1)
+    await expectFoldedFailure(container)
   })
 
   it('keeps a failed terminal call with a non-zero exit_code, from a real tool.complete payload', async () => {
@@ -196,7 +206,7 @@ describe('tool feed visibility policy', () => {
     )
 
     expect(await screen.findByText('done')).toBeTruthy()
-    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(1)
+    await expectFoldedFailure(container)
   })
 
   it('keeps a call that reports success: false, from a real tool.complete payload', async () => {
@@ -214,7 +224,7 @@ describe('tool feed visibility policy', () => {
     )
 
     expect(await screen.findByText('done')).toBeTruthy()
-    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(1)
+    await expectFoldedFailure(container)
   })
 
   it('still hides a successful call driven through the same tool.complete mapping', async () => {

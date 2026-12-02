@@ -3,7 +3,7 @@ import { type FC, useMemo } from 'react'
 
 import { useComposerScope } from '@/app/chat/composer/scope'
 import { useSessionView } from '@/app/chat/session-view'
-import { deriveChangedFiles } from '@/components/assistant-ui/thread/changed-files'
+import { deriveChangedFiles, withoutInlinePreviews } from '@/components/assistant-ui/thread/changed-files'
 import { WIDGET_SHELL_CLASS } from '@/components/chat/widget-shell'
 import { DiffCount } from '@/components/ui/diff-count'
 import { FadeScroll } from '@/components/ui/fade-scroll'
@@ -29,7 +29,8 @@ const MAX_ROWS_HEIGHT = '9.375rem'
 export const ChangedFilesCard: FC<{ parts: readonly unknown[] }> = ({ parts }) => {
   const { t } = useI18n()
   const copy = t.assistant.thread
-  const files = useMemo(() => deriveChangedFiles(parts), [parts])
+  // A file the reply renders as an inline preview is already on screen; its row would only duplicate it.
+  const files = useMemo(() => withoutInlinePreviews(deriveChangedFiles(parts), parts), [parts])
   // Review THIS surface's repo: a tile transcript pins the pane to the tile's
   // worktree; the primary passes null (follow the active session, as before).
   const view = useSessionView()

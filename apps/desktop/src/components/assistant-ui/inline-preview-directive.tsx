@@ -8,6 +8,7 @@ import { PreviewDocumentFrame } from '@/components/ui/preview-document-frame'
 import { useThemeEpoch } from '@/hooks/use-theme-epoch'
 import { isReadFileErrorResult, readDesktopFileText } from '@/lib/desktop-fs'
 import { localPreviewTarget } from '@/lib/local-preview'
+import { retirePreviewArtifactForTarget } from '@/store/preview-status'
 
 /**
  * `::preview{file="…"}` — a workspace HTML file rendered LIVE inside the
@@ -356,6 +357,24 @@ export function InlinePreviewDirective({
   return <InlineHtmlFrame file={file} initialHeight={directiveFrameHeight(attrs.height)} streaming={streaming} />
 }
 
+/** The frame IS the deliverable: the composer chip offering the same file
+ *  would only duplicate it. The live completion handler offers the chip before
+ *  the final text carrying the directive arrives, so retiring it when the
+ *  frame mounts is enough; the dismissal is remembered, so a remount or a
+ *  replay re-registering the tool row keeps it retired. Other files' chips
+ *  are untouched. */
+function useRetireArtifactChip(file: string) {
+  const view = useSessionView()
+  const runtimeId = useStore(view.$runtimeId)
+  const storedId = useStore(view.$storedId)
+
+  useEffect(() => {
+    if (runtimeId) {
+      retirePreviewArtifactForTarget(runtimeId, file, storedId ?? runtimeId)
+    }
+  }, [file, runtimeId, storedId])
+}
+
 function InlineHtmlFrame({
   file,
   initialHeight,
@@ -367,6 +386,7 @@ function InlineHtmlFrame({
   streaming: boolean
 }) {
   const cwd = useStore(useSessionView().$cwd)
+  useRetireArtifactChip(file)
   const themeEpoch = useThemeEpoch()
   // vars/font/colorScheme come from one collectThemeBridge() call so they can
   // never disagree with each other, even while this lags a repaint behind
