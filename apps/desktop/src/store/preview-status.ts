@@ -408,6 +408,34 @@ export function dismissPreviewArtifact(sid: string, id: string, dismissalSid = s
   rememberDismissedPreview(scope, id)
 }
 
+/**
+ * An inline `::preview` frame IS that file's deliverable; the composer chip
+ * offering the same target would only duplicate it. Retire the chip the way a
+ * manual close does — remembered, so the tool row re-registering on remount or
+ * replay keeps it hidden. The directive may name the file relative to the
+ * session cwd the chip was recorded with, or the other way round, so the
+ * match goes through the chip's canonical id as well. True when a chip went.
+ */
+export function retirePreviewArtifactForTarget(sid: string, target: string, dismissalSid = sid): boolean {
+  const raw = target.trim()
+
+  if (!sid || !raw) {
+    return false
+  }
+
+  const match = ($previewStatusBySession.get()[sid] ?? []).find(
+    item => item.target.trim() === raw || item.id === previewArtifactKey(raw, item.cwd)
+  )
+
+  if (!match) {
+    return false
+  }
+
+  dismissPreviewArtifact(sid, match.id, dismissalSid)
+
+  return true
+}
+
 export function clearPreviewArtifacts(sid: string) {
   writePreviews(sid, [])
 }
