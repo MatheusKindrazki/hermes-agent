@@ -158,3 +158,32 @@ it('does not strip the label for a refusal that is not about the params', async 
   expect(submits(requestGateway)).toHaveLength(1)
   expect(submits(requestGateway)[0]).toMatchObject({ display_text: LABEL })
 })
+
+// The legacy route answers the SAME 4000 for `submission_id` on a backend that predates it; the
+// desktop then resends identityless (source_event_id). That refusal is not about the label, so the
+// label rides the resend and the gateway is not remembered as lacking display_text (measured
+// 2026-12-01: the Mac mini gateway refused submission_id on every send, and the first match
+// dropped the label from every later card reply of the session).
+it('keeps the label through the submission_id legacy resend and keeps sending it afterwards', async () => {
+  const requestGateway = vi.fn(async (method: string, params?: Params) => {
+    if (method === 'prompt.submit' && params && 'submission_id' in params) {
+      throw new JsonRpcGatewayError(
+        'invalid params for prompt.submit: submission_id: Extra inputs are not permitted — the client and the Hermes backend are out of sync (different versions); run `hermes update` and restart both',
+        { code: 4000 }
+      )
+    }
+
+    return admitted(params)
+  })
+
+  expect(await harness(requestGateway).send(ENVELOPE, { submission_id: 'reply-6', displayText: LABEL })).toBe(true)
+  const sent = submits(requestGateway)
+  expect(sent).toHaveLength(2)
+  expect(sent[0]).toMatchObject({ submission_id: 'reply-6', display_text: LABEL })
+  expect(sent[1]).toMatchObject({ source_event_id: 'reply-6', display_text: LABEL })
+  expect(sent[1]).not.toHaveProperty('submission_id')
+
+  expect(await harness(requestGateway).send(ENVELOPE, { submission_id: 'reply-7', displayText: LABEL })).toBe(true)
+  expect(submits(requestGateway)).toHaveLength(4)
+  expect(submits(requestGateway)[3]).toMatchObject({ source_event_id: 'reply-7', display_text: LABEL })
+})
