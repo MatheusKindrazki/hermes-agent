@@ -208,6 +208,7 @@
     "assistant.themePicker.mode",
     "assistant.themePicker.noPick",
     "assistant.themePicker.themeAccent",
+    "assistant.thread.activityErrors",
     "assistant.thread.attachingFile",
     "assistant.thread.branchNewChat",
     "assistant.thread.copy",
