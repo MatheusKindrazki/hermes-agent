@@ -117,6 +117,8 @@ class TestDesktopHintTeachesInteractiveReplies:
         assert bound == {"/" + key for key in surface["dataModel"]}
         assert "end the turn and wait" in stable
         assert "kindra-interactive-reply" in stable
+        assert "never write that the buttons send nothing" in stable
+        assert "never send the person to the Painel" in stable
 
     @pytest.mark.parametrize("platform", ["tui", "cli", "api_server", "cron"])
     def test_other_platforms_do_not_carry_the_desktop_contract(self, platform, monkeypatch):
