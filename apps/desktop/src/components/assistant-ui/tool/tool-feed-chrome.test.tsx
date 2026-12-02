@@ -7,6 +7,7 @@ import { renderMessageStream } from '@/app/session/hooks/use-message-stream/test
 import { stubThreadEnvironment, stubThreadViewportSize, ThreadRuntime } from '@/components/assistant-ui/test-utils'
 import { Thread } from '@/components/assistant-ui/thread'
 import { toRuntimeMessage } from '@/lib/chat-runtime'
+import { setInterfaceMode } from '@/store/interface-mode'
 import { clearAllPrompts, setApprovalRequest } from '@/store/prompts'
 import { setShowReasoningFromConfig } from '@/store/reasoning-disclosure'
 import { $activeSessionId } from '@/store/session'
@@ -121,6 +122,7 @@ afterEach(() => {
   cleanup()
   clearAllPrompts()
   $activeSessionId.set(null)
+  setInterfaceMode('simple')
   setShowReasoningFromConfig(true)
   setShowToolActivityFromConfig(undefined)
 })
@@ -143,7 +145,9 @@ describe('tool feed visibility policy', () => {
 
   it('keeps the execution flow while reasoning stays hidden', async () => {
     // Regression for #121524: hiding reasoning hid every tool row. A missing
-    // display.tool_progress means on, whatever show_reasoning says.
+    // display.tool_progress means on, whatever show_reasoning says. Advanced mode keeps the
+    // rows in place; Simple mode folds them behind the activity line (next test).
+    setInterfaceMode('advanced')
     setShowReasoningFromConfig(false)
 
     const { container } = render(<Harness />)
@@ -156,7 +160,22 @@ describe('tool feed visibility policy', () => {
     expect(container.querySelector('[data-tool-summary]')).not.toBeNull()
   })
 
+  it('folds the execution flow behind the activity line in Simple mode, still reachable', async () => {
+    setShowReasoningFromConfig(false)
+
+    const { container } = render(<Harness />)
+
+    expect(await screen.findByText('final answer only')).toBeTruthy()
+    expect(container.querySelectorAll('[data-tool-row]')).toHaveLength(0)
+    const toggle = container.querySelector<HTMLButtonElement>('[data-slot="compact-activity"] button[aria-expanded]')
+    expect(toggle?.textContent).toMatch(/1 error/)
+    fireEvent.click(toggle!)
+    // The rows come back one by one behind the line, without the grouped summary.
+    await waitFor(() => expect(container.querySelectorAll('[data-tool-row]').length).toBeGreaterThan(1))
+  })
+
   it('still shows tool chrome when reasoning blocks are on', async () => {
+    setInterfaceMode('advanced')
     const { container } = render(<Harness />)
 
     expect(await screen.findByText(/Explored 2 files/)).toBeTruthy()
@@ -164,6 +183,7 @@ describe('tool feed visibility policy', () => {
   })
 
   it('silences the feed on an explicit off while reasoning blocks stay on', async () => {
+    setInterfaceMode('advanced')
     setShowToolActivityFromConfig('off')
 
     const { container } = render(<Harness />)

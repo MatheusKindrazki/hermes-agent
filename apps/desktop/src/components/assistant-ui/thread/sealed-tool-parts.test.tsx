@@ -2,6 +2,7 @@ import { type ThreadMessage } from '@assistant-ui/react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { setInterfaceMode } from '@/store/interface-mode'
 import { $activeSessionId } from '@/store/session'
 
 import { stubThreadEnvironment, stubThreadViewportSize, ThreadRuntime } from '../test-utils'
@@ -56,6 +57,7 @@ const Harness = ({ message }: { message: ThreadMessage }) => (
 afterEach(() => {
   cleanup()
   $activeSessionId.set(null)
+  setInterfaceMode('simple')
 })
 
 describe('tool parts sealed without a result', () => {
@@ -85,6 +87,8 @@ describe('tool parts sealed without a result', () => {
   })
 
   it('renders a call the user interrupted as Interrupted, not as a lost result', async () => {
+    // Simple mode folds a routine interrupted call behind the activity line; the row is the same.
+    setInterfaceMode('advanced')
     render(<Harness message={sealedMessage('terminal', { command: 'ls' }, { interrupted: true })} />)
 
     expect(await screen.findByText('Interrupted')).toBeTruthy()
