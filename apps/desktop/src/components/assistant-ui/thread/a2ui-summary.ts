@@ -36,7 +36,7 @@ export function summarizeA2uiAction(surface: Surface, action: A2uiReplyAction, b
   const fieldLabels = new Map<string, string>()
 
   for (const node of surface.components) {
-    const path = node.component === 'TextField' ? node.value?.['@path'] : undefined
+    const path = node.component === 'TextField' ? (node.value?.['@path'] ?? node.value?.path) : undefined
 
     if (typeof path === 'string') {
       fieldLabels.set(path, typeof node.label === 'string' && node.label.trim() ? node.label.trim() : path.slice(1))
@@ -47,7 +47,7 @@ export function summarizeA2uiAction(surface: Surface, action: A2uiReplyAction, b
   const parts = [buttonLabel?.trim() || DEFAULT_REPLY_LABEL]
 
   for (const [key, spec] of Object.entries(button?.action?.event.context ?? {})) {
-    const label = typeof spec === 'object' ? fieldLabels.get(spec['@path']) : undefined
+    const label = typeof spec === 'object' ? fieldLabels.get(spec['@path'] ?? spec.path ?? '') : undefined
     const value = action.context?.[key]?.trim()
 
     if (label && value) {

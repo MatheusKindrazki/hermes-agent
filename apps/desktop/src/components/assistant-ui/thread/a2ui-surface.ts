@@ -1,7 +1,15 @@
 // A bounded subset of the Google A2UI 1.0 basic catalog for inline chat.
-export interface Binding { '@path': string }
-// A model may write a number or a boolean where the catalog says string (an offset, a flag): the
-// surface must not fall back to source over that. Scalars read as their text; objects must bind.
+// A binding is this desktop's {"@path": "/a/b"} or the spec's {"path": "/a/b"} and
+// {"literalString" | "literalNumber" | "literalBoolean": …}; a path may descend into nested data.
+export interface Binding {
+  '@path'?: string
+  path?: string
+  literalString?: string
+  literalNumber?: number
+  literalBoolean?: boolean
+}
+// A model may write a number or a boolean where the catalog says string (an offset, a flag), or a
+// shape the catalog does not define: the surface must not fall back to source over one value.
 export type Scalar = string | number | boolean
 export type Value = Scalar | Binding
 export interface NodeSpec {
@@ -17,7 +25,7 @@ export interface NodeSpec {
 export interface Surface {
   surfaceId: string
   components: NodeSpec[]
-  dataModel?: Record<string, string>
+  dataModel?: Record<string, unknown>
 }
 /** The `action` of the reply envelope a button click produces. */
 export interface SurfaceAction {
@@ -28,6 +36,8 @@ export interface SurfaceAction {
   context: Record<string, string>
 }
 
+const PATH = /^\/[\w-]+(?:\/[\w-]+)*$/
+
 /** `submit` receives the action and the clicked button's text (the label a reply is shown under). */
 export function renderSurface(
   surface: Surface,
@@ -36,25 +46,34 @@ export function renderSurface(
 ): HTMLElement {
   const nodes = new Map(surface.components.map(node => [node.id, node]))
   const visited = new Set<string>()
-  const model = new Map(Object.entries(surface.dataModel ?? {}))
+  // The data model flattens to one key per scalar, "a/b" for nested data, so any path reads directly.
+  const model = new Map<string, Scalar>()
 
-  function key(binding?: Binding) {
-    const path = binding?.['@path']
-
-    if (typeof path !== 'string' || !/^\/[\w-]+$/.test(path)) {throw Error('Unsupported binding')}
-
-    return path.slice(1)
+  const flatten = (value: unknown, prefix: string) => {
+    if (value !== null && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {flatten(v, prefix ? `${prefix}/${k}` : k)}
+    } else if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {model.set(prefix, value)}
   }
 
-  function read(value?: Value) {
+  flatten(surface.dataModel ?? {}, '')
+
+  function pathOf(binding?: Binding) {
+    const path = binding?.['@path'] ?? binding?.path
+
+    return typeof path === 'string' && PATH.test(path) ? path.slice(1) : undefined
+  }
+
+  function read(value?: Value): string {
+    if (value === undefined || value === null) {return ''}
+
+    if (typeof value !== 'object') {return String(value)}
+    const path = pathOf(value)
+
     // A binding to a key the data model forgot reads as empty: the field or button still works.
-    const result = typeof value === 'object' && value !== null ? (model.get(key(value)) ?? '') : value
+    if (path !== undefined) {return String(model.get(path) ?? '')}
+    const literal = value.literalString ?? value.literalNumber ?? value.literalBoolean
 
-    if (typeof result === 'number' || typeof result === 'boolean') {return String(result)}
-
-    if (typeof result !== 'string') {throw Error('Expected text')}
-
-    return result
+    return literal === undefined ? '' : String(literal)
   }
 
   function build(id?: string): HTMLElement {
@@ -88,9 +107,9 @@ export function renderSurface(
         label.textContent = read(node.label)
         const input = document.createElement('input')
         input.className = 'block w-full rounded border bg-transparent p-2'
-        // A field the model forgot to bind still edits a key of its own, named after the field.
-        const field = node.value ? key(node.value) : node.id
-        input.value = read(node.value ?? { '@path': '/' + field })
+        // A field the model forgot to bind, or bound to something unreadable, edits a key of its own.
+        const field = pathOf(node.value) ?? node.id
+        input.value = node.value ? read(node.value) : String(model.get(field) ?? '')
 
         if (!model.has(field)) {model.set(field, input.value)}
 
@@ -113,8 +132,6 @@ export function renderSurface(
         button.className = 'rounded border px-3 py-1.5 cursor-pointer'
         button.append(build(node.child))
         const context = Object.entries(event.context ?? {})
-
-        for (const [, value] of context) {read(value)}
         button.onclick = () => submit({ name: event.name, surfaceId: surface.surfaceId, sourceComponentId: node.id,
           timestamp: new Date().toISOString(), context: Object.fromEntries(context.map(([k,v]) => [k, read(v)])) }, button.textContent ?? '')
 
