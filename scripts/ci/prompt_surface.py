@@ -79,6 +79,14 @@ def _pin_environment() -> None:
     socket.socket.connect = refuse  # type: ignore[method-assign]
     socket.create_connection = refuse  # type: ignore[assignment]
     socket.getaddrinfo = refuse  # type: ignore[assignment]
+    # Modules that pick a backend from sys.platform at import must load before the pin, or a render
+    # on macOS dies (sysconfig: _sysconfigdata__linux_darwin; zoneinfo reads sysconfig; psutil: _pslinux).
+    import sysconfig
+    import zoneinfo
+
+    import psutil
+
+    sysconfig.get_config_vars()
     sys.platform = "linux"  # skills index ``platforms:`` gate
 
     import hermes_time
@@ -107,11 +115,13 @@ class _ImportFailures(logging.Handler):
 
 def _scrub(text: str, home: Path) -> str:
     import platform as _platform
-    for raw, token in sorted({
-        str(home / ".hermes"): "<HERMES_HOME>",
-        str(home): "<HOME>",
-        f"{_platform.system()} ({_platform.release()})": "<HOST_OS>",
-    }.items(), key=lambda kv: -len(kv[0])):
+    # The prompt quotes $HOME as given; on macOS the temp dir under /var resolves to /private/var,
+    # so both spellings must map to the placeholder.
+    tokens = {f"{_platform.system()} ({_platform.release()})": "<HOST_OS>"}
+    for spelling in {home, Path(os.environ.get("HOME", str(home)))}:
+        tokens[str(spelling / ".hermes")] = "<HERMES_HOME>"
+        tokens[str(spelling)] = "<HOME>"
+    for raw, token in sorted(tokens.items(), key=lambda kv: -len(kv[0])):
         text = text.replace(raw, token)
     return text
 

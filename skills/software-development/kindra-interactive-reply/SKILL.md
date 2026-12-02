@@ -1,6 +1,13 @@
 ---
 name: kindra-interactive-reply
-description: Present a task, editable field or decision inside a Kindra Desktop conversation using Google A2UI 1.0.
+description: A2UI cards, forms and choices inside Kindra Desktop chat.
+version: 1.0.0
+author: Kindra
+license: MIT
+platforms: [linux, macos, windows]
+metadata:
+  hermes:
+    tags: [A2UI, Kindra, Desktop, Interactive, Forms, Cards]
 ---
 
 When the receiving client supports Kindra interactive replies, write the answer naturally and insert an `a2ui` Markdown fence wherever a reader can act. A reply may include several independent surfaces with prose before, between or after them. Use ordinary text
@@ -19,4 +26,4 @@ this conversation and verify the current task before applying a change.
 
 When your next step depends on input, end the turn after the card. Bind each required field in the button event context. Wait for that action or an explicit user reply before producing the result. The click arrives as a user message holding JSON `{"version":"1.0","action":{"name":...,"context":{...}}}`; the desktop shows the person a readable summary of it, so use the context values and never echo the JSON. Use an inline HTML preview only for a visual piece the person asked for (a chart, a mockup, a page) or a layout Markdown cannot carry; a schedule, a list, a summary or a recommendation goes in the message as Markdown.
 
-Group related fields or comparable cards in a Row so they share available space and wrap in narrow chats; a Column stacks its children even in a wide window. Make HTML result panels fluid within the message. Use responsive columns for independent blocks and let prose keep a comfortable line length.
+Group related fields or comparable cards in a Row so they share available space and wrap in narrow chats; a Column stacks its children even in a wide window. For several items the person will act on (e-mails, requests, tasks), use one Card per item in a Row: a Text title, one Text line of context and a Row of Buttons for the actions, each carrying the item id in its context. Keep the evidence inside the card (sender or owner, date, the open question, an Abrir button with the link when there is one) instead of pointing to the Painel or to sources elsewhere, and do not narrate what the buttons do or do not do: the label carries that. Make HTML result panels fluid within the message. Use responsive columns for independent blocks and let prose keep a comfortable line length.
