@@ -63,6 +63,7 @@ import { SessionRefLink } from './directive-text'
 import { detectEmbed, extractAlert, MarkdownAlert, RichCodeBlock, UrlEmbed } from './embeds'
 import { RichBoundary } from './embeds/rich-boundary'
 import { ResizableMarkdownTable, ResizableMarkdownTh } from './markdown-table'
+import A2uiFallback from './thread/a2ui-fallback'
 import { ToolMediaSlot } from './tool-media-slot'
 import { paragraphPlainText, TranscriptDirectiveLeaf, useResolvedParagraph } from './transcript-directive'
 
@@ -798,11 +799,11 @@ function MarkdownTextSurface({
         // code block.
         SyntaxHighlighter: (props: SyntaxHighlighterProps) => {
           if (interactiveReply && !previewOnly && !scratchpad && !isStreaming && props.language === 'a2ui') {
-            const fallback = <SyntaxHighlighter {...props} />
-
+            // A surface that cannot be built never shows its JSON in the conversation: the reader gets
+            // one short line with the source behind a toggle.
             return (
-              <RichBoundary fallback={fallback} resetKey={props.code}>
-                <Suspense fallback={fallback}>
+              <RichBoundary fallback={<A2uiFallback code={props.code} />} resetKey={props.code}>
+                <Suspense fallback={<small role="status">Montando os cards…</small>}>
                   <A2uiReply text={'```a2ui\n' + props.code + '\n```'} />
                 </Suspense>
               </RichBoundary>
