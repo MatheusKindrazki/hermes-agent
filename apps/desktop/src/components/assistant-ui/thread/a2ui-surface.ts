@@ -1,6 +1,9 @@
 // A bounded subset of the Google A2UI 1.0 basic catalog for inline chat.
 export interface Binding { '@path': string }
-export type Value = string | Binding
+// A model may write a number or a boolean where the catalog says string (an offset, a flag): the
+// surface must not fall back to source over that. Scalars read as their text; objects must bind.
+export type Scalar = string | number | boolean
+export type Value = Scalar | Binding
 export interface NodeSpec {
   id: string
   component: string
@@ -44,7 +47,10 @@ export function renderSurface(
   }
 
   function read(value?: Value) {
-    const result = typeof value === 'string' ? value : model.get(key(value))
+    // A binding to a key the data model forgot reads as empty: the field or button still works.
+    const result = typeof value === 'object' && value !== null ? (model.get(key(value)) ?? '') : value
+
+    if (typeof result === 'number' || typeof result === 'boolean') {return String(result)}
 
     if (typeof result !== 'string') {throw Error('Expected text')}
 
@@ -82,8 +88,11 @@ export function renderSurface(
         label.textContent = read(node.label)
         const input = document.createElement('input')
         input.className = 'block w-full rounded border bg-transparent p-2'
-        input.value = read(node.value)
-        const field = key(node.value)
+        // A field the model forgot to bind still edits a key of its own, named after the field.
+        const field = node.value ? key(node.value) : node.id
+        input.value = read(node.value ?? { '@path': '/' + field })
+
+        if (!model.has(field)) {model.set(field, input.value)}
 
         input.oninput = () => {
           model.set(field, input.value)
